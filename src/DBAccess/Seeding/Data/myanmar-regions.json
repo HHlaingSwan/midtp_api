@@ -1,0 +1,92 @@
+{
+  "country": {
+    "code": "MM",
+    "name_en": "Myanmar",
+    "name_my": "မြန်မာ"
+  },
+  "states_regions": [
+    { "code": "MM-KCH", "name_en": "Kachin State", "name_my": "ကချင်ပြည်နယ်", "sort_order": 1, "townships": [
+      { "code": "KCH-T-MYITKYINA", "name_en": "Myitkyina", "name_my": "မြစ်ကြီးနား" },
+      { "code": "KCH-T-PUTAO", "name_en": "Putao", "name_my": "ပူတာအို" }
+    ]},
+    { "code": "MM-KYH", "name_en": "Kayah State", "name_my": "ကယားပြည်နယ်", "sort_order": 2, "townships": [
+      { "code": "KYH-T-LOIKAW", "name_en": "Loikaw", "name_my": "လွိုင်ကော်" }
+    ]},
+    { "code": "MM-KYN", "name_en": "Kayin State", "name_my": "ကရင်ပြည်နယ်", "sort_order": 3, "townships": [
+      { "code": "KYN-T-HPAAN", "name_en": "Hpa-An", "name_my": "ဘားအံ" }
+    ]},
+    { "code": "MM-CHN", "name_en": "Chin State", "name_my": "ချင်းပြည်နယ်", "sort_order": 4, "townships": [
+      { "code": "CHN-T-HAKHA", "name_en": "Hakha", "name_my": "ဟားခါး" },
+      { "code": "CHN-T-KANPETLET", "name_en": "Kanpetlet", "name_my": "ကန်ပက်လက်" }
+    ]},
+    { "code": "MM-SGG", "name_en": "Sagaing Region", "name_my": "စစ်ကိုင်းတိုင်းဒေသကြီး", "sort_order": 5, "townships": [
+      { "code": "SGG-T-SAGAING", "name_en": "Sagaing", "name_my": "စစ်ကိုင်း" },
+      { "code": "SGG-T-MONYWA", "name_en": "Monywa", "name_my": "မုံရွာ" }
+    ]},
+    { "code": "MM-TNY", "name_en": "Tanintharyi Region", "name_my": "တနင်္သာရီတိုင်းဒေသကြီး", "sort_order": 6, "townships": [
+      { "code": "TNY-T-DAWEI", "name_en": "Dawei", "name_my": "ထားဝယ်" },
+      { "code": "TNY-T-MYEIK", "name_en": "Myeik", "name_my": "မြိတ်" },
+      { "code": "TNY-T-KAWTHAUNG", "name_en": "Kawthaung", "name_my": "ကော့သောင်း" }
+    ]},
+    { "code": "MM-BGO", "name_en": "Bago Region", "name_my": "ပဲခူးတိုင်းဒေသကြီး", "sort_order": 7, "townships": [
+      { "code": "BGO-T-BAGO", "name_en": "Bago", "name_my": "ပဲခူး" },
+      { "code": "BGO-T-PYAY", "name_en": "Pyay", "name_my": "ပြည်" }
+    ]},
+    { "code": "MM-MGW", "name_en": "Magway Region", "name_my": "မကွေးတိုင်းဒေသကြီး", "sort_order": 8, "townships": [
+      { "code": "MGW-T-MAGWAY", "name_en": "Magway", "name_my": "မကွေး" }
+    ]},
+    { "code": "MM-MDY", "name_en": "Mandalay Region", "name_my": "မန္တလေးတိုင်းဒေသကြီး", "sort_order": 9, "townships": [
+      { "code": "MDY-T-CHANAYETHAZAN", "name_en": "Chanayethazan", "name_my": "ချမ်းအေးသာစံ" },
+      { "code": "MDY-T-CHANMYATHAZI", "name_en": "Chanmyathazi", "name_my": "ချမ်းမြသာစည်" },
+      { "code": "MDY-T-MAHA-AUNG-MYE", "name_en": "Maha Aungmye", "name_my": "မဟာအောင်မြေ" },
+      { "code": "MDY-T-AUNGMYETHAZAN", "name_en": "Aungmyethazan", "name_my": "အောင်မြေသာဇံ" },
+      { "code": "MDY-T-AMARAPURA", "name_en": "Amarapura", "name_my": "အမရပူရ" },
+      { "code": "MDY-T-PYINOOLWIN", "name_en": "Pyinoolwin", "name_my": "ပြင်ဦးလွင်" },
+      { "code": "MDY-T-NYAUNG-U", "name_en": "Nyaung-U (Bagan)", "name_my": "ညောင်ဦး" },
+      { "code": "MDY-T-MOGOK", "name_en": "Mogok", "name_my": "မိုးကုတ်" },
+      { "code": "MDY-T-MEIKTILA", "name_en": "Meiktila", "name_my": "မိတ္ထီလာ" }
+    ]},
+    { "code": "MM-MON", "name_en": "Mon State", "name_my": "မွန်ပြည်နယ်", "sort_order": 10, "townships": [
+      { "code": "MON-T-MAWLAMYINE", "name_en": "Mawlamyine", "name_my": "မော်လမြိုင်" },
+      { "code": "MON-T-KYAIKTO", "name_en": "Kyaikto", "name_my": "ကျိုက်ထို" }
+    ]},
+    { "code": "MM-RKH", "name_en": "Rakhine State", "name_my": "ရခိုင်ပြည်နယ်", "sort_order": 11, "townships": [
+      { "code": "RKH-T-SITTWE", "name_en": "Sittwe", "name_my": "စစ်တွေ" },
+      { "code": "RKH-T-THANDWE", "name_en": "Thandwe (Ngapali)", "name_my": "သံတွဲ" },
+      { "code": "RKH-T-MRAUK-U", "name_en": "Mrauk-U", "name_my": "မြောက်ဦး" }
+    ]},
+    { "code": "MM-YGN", "name_en": "Yangon Region", "name_my": "ရန်ကုန်တိုင်းဒေသကြီး", "sort_order": 12, "townships": [
+      { "code": "YGN-T-DAGON", "name_en": "Dagon", "name_my": "ဒဂုံ" },
+      { "code": "YGN-T-BAHAN", "name_en": "Bahan", "name_my": "ဗဟန်း" },
+      { "code": "YGN-T-KAMAYUT", "name_en": "Kamayut", "name_my": "ကမာရွတ်" },
+      { "code": "YGN-T-SANCHAUNG", "name_en": "Sanchaung", "name_my": "စမ်းချောင်း" },
+      { "code": "YGN-T-KYAUKTADA", "name_en": "Kyauktada", "name_my": "ကျောက်တံတား" },
+      { "code": "YGN-T-PABEDAN", "name_en": "Pabedan", "name_my": "ပန်းဘဲတန်း" },
+      { "code": "YGN-T-LATHA", "name_en": "Latha", "name_my": "လသာ" },
+      { "code": "YGN-T-LANMADAW", "name_en": "Lanmadaw", "name_my": "လမ်းမတော်" },
+      { "code": "YGN-T-BOTATAUNG", "name_en": "Botataung", "name_my": "ဗိုလ်တထောင်" },
+      { "code": "YGN-T-YANKIN", "name_en": "Yankin", "name_my": "ရန်ကင်း" },
+      { "code": "YGN-T-TAMWE", "name_en": "Tamwe", "name_my": "တာမွေ" },
+      { "code": "YGN-T-MAYANGON", "name_en": "Mayangon", "name_my": "မရမ်းကုန်း" },
+      { "code": "YGN-T-HLAING", "name_en": "Hlaing", "name_my": "လှိုင်" },
+      { "code": "YGN-T-MINGALADON", "name_en": "Mingaladon", "name_my": "မင်္ဂလာဒုံ" },
+      { "code": "YGN-T-INSEIN", "name_en": "Insein", "name_my": "အင်းစိန်" },
+      { "code": "YGN-T-THANLYIN", "name_en": "Thanlyin", "name_my": "သန်လျင်" }
+    ]},
+    { "code": "MM-SHN", "name_en": "Shan State", "name_my": "ရှမ်းပြည်နယ်", "sort_order": 13, "townships": [
+      { "code": "SHN-T-TAUNGGYI", "name_en": "Taunggyi", "name_my": "တောင်ကြီး" },
+      { "code": "SHN-T-NYAUNGSHWE", "name_en": "Nyaungshwe (Inle Lake)", "name_my": "ညောင်ရွှေ" },
+      { "code": "SHN-T-KALAW", "name_en": "Kalaw", "name_my": "ကလော" },
+      { "code": "SHN-T-PINDAYA", "name_en": "Pindaya", "name_my": "ပင်းတယ" },
+      { "code": "SHN-T-HSIPAW", "name_en": "Hsipaw", "name_my": "သီပေါ" },
+      { "code": "SHN-T-KENGTUNG", "name_en": "Kengtung", "name_my": "ကျိုင်းတုံ" }
+    ]},
+    { "code": "MM-AYY", "name_en": "Ayeyarwady Region", "name_my": "ဧရာဝတီတိုင်းဒေသကြီး", "sort_order": 14, "townships": [
+      { "code": "AYY-T-PATHEIN", "name_en": "Pathein (Chaungtha / Ngwe Saung)", "name_my": "ပုသိမ်" }
+    ]},
+    { "code": "MM-NPT", "name_en": "Naypyidaw Union Territory", "name_my": "နေပြည်တော် ပြည်ထောင်စုနယ်မြေ", "sort_order": 15, "townships": [
+      { "code": "NPT-T-OTTARATHIRI", "name_en": "Ottarathiri", "name_my": "ဥတ္တရသီရိ" },
+      { "code": "NPT-T-ZABUTHIRI", "name_en": "Zabuthiri", "name_my": "ဇမ္ဗူသီရိ" }
+    ]}
+  ]
+}

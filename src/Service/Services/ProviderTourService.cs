@@ -1,0 +1,415 @@
+using Idtp.Entity.Common;
+using Idtp.Entity.Entities;
+using Idtp.Entity.Enums;
+using Idtp.Service.Common.Interfaces;
+using Idtp.Service.Dtos;
+using Idtp.Service.Dtos.Catalog;
+using Idtp.Service.Interfaces.Repositories;
+using Idtp.Service.Interfaces.Services;
+
+namespace Idtp.Service.Services;
+
+public sealed class ProviderTourService(
+    ITourRepository tourRepository,
+    IOrganizationAccessGuard accessGuard,
+    IUnitOfWork unitOfWork,
+    IClock clock) : IProviderTourService
+{
+    public async Task<Result<TourOperatorProfileDto>> GetOperatorProfileAsync(
+        Guid userId,
+        Guid organizationId,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<TourOperatorProfileDto>.Failure(access.Error!.Value);
+        }
+
+        var profile = await tourRepository.GetOperatorProfileByOrganizationAsync(organizationId, cancellationToken);
+        return profile is null
+            ? Result<TourOperatorProfileDto>.Failure(AppError.NotFound("operator_profile_not_found", "Tour operator profile has not been created yet."))
+            : Result<TourOperatorProfileDto>.Success(profile.ToDto());
+    }
+
+    public async Task<Result<TourOperatorProfileDto>> UpsertOperatorProfileAsync(
+        Guid userId,
+        Guid organizationId,
+        WriteTourOperatorProfileRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            OrganizationPermissions.CatalogEdit,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<TourOperatorProfileDto>.Failure(access.Error!.Value);
+        }
+
+        if (string.IsNullOrWhiteSpace(request.NameEn) || string.IsNullOrWhiteSpace(request.NameMy))
+        {
+            return Result<TourOperatorProfileDto>.Failure(
+                AppError.Validation("missing_names", "Both name_en and name_my are required."));
+        }
+
+        var profile = await tourRepository.GetOperatorProfileByOrganizationAsync(organizationId, cancellationToken);
+        var isNew = profile is null;
+
+        if (!isNew && ConcurrencyGuard.Check(profile!, request.ExpectedVersion) is { } conflict)
+        {
+            return Result<TourOperatorProfileDto>.Failure(conflict);
+        }
+
+        profile ??= new TourOperatorProfile
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = organizationId,
+            Status = ListingStatus.Draft,
+            NameEn = request.NameEn.Trim(),
+            NameMy = request.NameMy.Trim(),
+            CreatedAt = clock.UtcNow
+        };
+
+        profile.RegionId = request.RegionId;
+        profile.TownshipId = request.TownshipId;
+        profile.NameEn = request.NameEn.Trim();
+        profile.NameMy = request.NameMy.Trim();
+        profile.DescriptionEn = CatalogWorkflow.TrimOrNull(request.DescriptionEn);
+        profile.DescriptionMy = CatalogWorkflow.TrimOrNull(request.DescriptionMy);
+        profile.LicenseNumber = CatalogWorkflow.TrimOrNull(request.LicenseNumber);
+        profile.AddressEn = CatalogWorkflow.TrimOrNull(request.AddressEn);
+        profile.AddressMy = CatalogWorkflow.TrimOrNull(request.AddressMy);
+        profile.Latitude = request.Latitude;
+        profile.Longitude = request.Longitude;
+        profile.Phone = CatalogWorkflow.TrimOrNull(request.Phone);
+        profile.Email = CatalogWorkflow.TrimOrNull(request.Email);
+        profile.Website = CatalogWorkflow.TrimOrNull(request.Website);
+        profile.OperatingRegionIds = CatalogWorkflow.CleanGuids(request.OperatingRegionIds);
+        profile.Languages = CatalogWorkflow.CleanStrings(request.Languages);
+        profile.Specialties = CatalogWorkflow.CleanStrings(request.Specialties);
+        profile.CoverMediaId = request.CoverMediaId;
+        profile.GalleryMediaIds = CatalogWorkflow.CleanGuids(request.GalleryMediaIds);
+
+        if (isNew)
+        {
+            tourRepository.AddOperatorProfile(profile);
+        }
+        else
+        {
+            tourRepository.UpdateOperatorProfile(profile);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<TourOperatorProfileDto>.Success(profile.ToDto());
+    }
+
+    public async Task<Result<TourOperatorProfileDto>> SubmitOperatorProfileAsync(
+        Guid userId,
+        Guid organizationId,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            OrganizationPermissions.CatalogSubmit,
+            requireVerifiedOrganization: true,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<TourOperatorProfileDto>.Failure(access.Error!.Value);
+        }
+
+        var profile = await tourRepository.GetOperatorProfileByOrganizationAsync(organizationId, cancellationToken);
+        if (profile is null)
+        {
+            return Result<TourOperatorProfileDto>.Failure(
+                AppError.NotFound("operator_profile_not_found", "Tour operator profile was not found."));
+        }
+
+        var transition = CatalogWorkflow.SubmitForReview(profile, clock.UtcNow);
+        if (transition.IsFailure)
+        {
+            return Result<TourOperatorProfileDto>.Failure(transition.Error!.Value);
+        }
+
+        tourRepository.UpdateOperatorProfile(profile);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<TourOperatorProfileDto>.Success(profile.ToDto());
+    }
+
+    public async Task<Result<IReadOnlyList<TourPackageDto>>> ListPackagesAsync(
+        Guid userId,
+        Guid organizationId,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<IReadOnlyList<TourPackageDto>>.Failure(access.Error!.Value);
+        }
+
+        var packages = await tourRepository.ListPackagesByOrganizationAsync(organizationId, cancellationToken);
+        return Result<IReadOnlyList<TourPackageDto>>.Success(packages.Select(p => p.ToDto()).ToArray());
+    }
+
+    public async Task<Result<TourPackageDto>> GetPackageAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid packageId,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<TourPackageDto>.Failure(access.Error!.Value);
+        }
+
+        var pkg = await tourRepository.GetPackageByIdAsync(packageId, cancellationToken);
+        if (pkg is null || pkg.OrganizationId != organizationId)
+        {
+            return Result<TourPackageDto>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."));
+        }
+
+        return Result<TourPackageDto>.Success(pkg.ToDto());
+    }
+
+    public async Task<Result<TourPackageDto>> CreatePackageAsync(
+        Guid userId,
+        Guid organizationId,
+        WriteTourPackageRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            OrganizationPermissions.CatalogEdit,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<TourPackageDto>.Failure(access.Error!.Value);
+        }
+
+        var validation = ValidatePackageInput(request, out var priceBasis);
+        if (validation.IsFailure)
+        {
+            return Result<TourPackageDto>.Failure(validation.Error!.Value);
+        }
+
+        var operatorProfile = await tourRepository.GetOperatorProfileByOrganizationAsync(organizationId, cancellationToken);
+
+        var pkg = new TourPackage
+        {
+            Id = Guid.NewGuid(),
+            OrganizationId = organizationId,
+            OperatorProfileId = operatorProfile?.Id,
+            Status = ListingStatus.Draft,
+            NameEn = request.NameEn.Trim(),
+            NameMy = request.NameMy.Trim(),
+            CreatedAt = clock.UtcNow
+        };
+
+        ApplyPackageFields(pkg, request, priceBasis);
+        tourRepository.AddPackage(pkg);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<TourPackageDto>.Success(pkg.ToDto());
+    }
+
+    public async Task<Result<TourPackageDto>> UpdatePackageAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid packageId,
+        WriteTourPackageRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            OrganizationPermissions.CatalogEdit,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<TourPackageDto>.Failure(access.Error!.Value);
+        }
+
+        var validation = ValidatePackageInput(request, out var priceBasis);
+        if (validation.IsFailure)
+        {
+            return Result<TourPackageDto>.Failure(validation.Error!.Value);
+        }
+
+        var pkg = await tourRepository.GetPackageByIdAsync(packageId, cancellationToken);
+        if (pkg is null || pkg.OrganizationId != organizationId)
+        {
+            return Result<TourPackageDto>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."));
+        }
+
+        if (ConcurrencyGuard.Check(pkg, request.ExpectedVersion) is { } conflict)
+        {
+            return Result<TourPackageDto>.Failure(conflict);
+        }
+
+        pkg.NameEn = request.NameEn.Trim();
+        pkg.NameMy = request.NameMy.Trim();
+        ApplyPackageFields(pkg, request, priceBasis);
+
+        tourRepository.UpdatePackage(pkg);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<TourPackageDto>.Success(pkg.ToDto());
+    }
+
+    public async Task<Result<TourPackageDto>> SubmitPackageAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid packageId,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            OrganizationPermissions.CatalogSubmit,
+            requireVerifiedOrganization: true,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<TourPackageDto>.Failure(access.Error!.Value);
+        }
+
+        var pkg = await tourRepository.GetPackageByIdAsync(packageId, cancellationToken);
+        if (pkg is null || pkg.OrganizationId != organizationId)
+        {
+            return Result<TourPackageDto>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."));
+        }
+
+        var transition = CatalogWorkflow.SubmitForReview(pkg, clock.UtcNow);
+        if (transition.IsFailure)
+        {
+            return Result<TourPackageDto>.Failure(transition.Error!.Value);
+        }
+
+        tourRepository.UpdatePackage(pkg);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<TourPackageDto>.Success(pkg.ToDto());
+    }
+
+    public async Task<Result<TourPackageDto>> WithdrawPackageAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid packageId,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            OrganizationPermissions.CatalogSubmit,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<TourPackageDto>.Failure(access.Error!.Value);
+        }
+
+        var pkg = await tourRepository.GetPackageByIdAsync(packageId, cancellationToken);
+        if (pkg is null || pkg.OrganizationId != organizationId)
+        {
+            return Result<TourPackageDto>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."));
+        }
+
+        var transition = CatalogWorkflow.WithdrawSubmission(pkg);
+        if (transition.IsFailure)
+        {
+            return Result<TourPackageDto>.Failure(transition.Error!.Value);
+        }
+
+        tourRepository.UpdatePackage(pkg);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<TourPackageDto>.Success(pkg.ToDto());
+    }
+
+    private static Result ValidatePackageInput(WriteTourPackageRequest request, out TourPriceBasis priceBasis)
+    {
+        priceBasis = TourPriceBasis.PerPerson;
+
+        if (string.IsNullOrWhiteSpace(request.NameEn) || string.IsNullOrWhiteSpace(request.NameMy))
+        {
+            return Result.Failure(AppError.Validation("missing_names", "Both name_en and name_my are required."));
+        }
+
+        if (!Enum.TryParse(request.PriceBasis, ignoreCase: true, out priceBasis))
+        {
+            return Result.Failure(AppError.Validation("invalid_price_basis", "price_basis must be PerPerson or PerGroup."));
+        }
+
+        if (request.DurationDays < 1 || request.DurationNights < 0 || request.PriceAmount < 0m || request.MinPax < 1 || request.MaxPax < request.MinPax)
+        {
+            return Result.Failure(AppError.Validation("invalid_package_numbers", "Invalid duration, price, or passenger limits."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3)
+        {
+            return Result.Failure(AppError.Validation("invalid_currency", "Currency must be a 3-letter ISO code."));
+        }
+
+        return Result.Success();
+    }
+
+    private static void ApplyPackageFields(TourPackage pkg, WriteTourPackageRequest request, TourPriceBasis priceBasis)
+    {
+        pkg.RegionId = request.RegionId;
+        pkg.TownshipId = request.TownshipId;
+        pkg.DescriptionEn = CatalogWorkflow.TrimOrNull(request.DescriptionEn);
+        pkg.DescriptionMy = CatalogWorkflow.TrimOrNull(request.DescriptionMy);
+        pkg.TourType = CatalogWorkflow.TrimOrNull(request.TourType);
+        pkg.DurationDays = request.DurationDays;
+        pkg.DurationNights = request.DurationNights;
+        pkg.PriceAmount = request.PriceAmount;
+        pkg.Currency = request.Currency.Trim().ToUpperInvariant();
+        pkg.PriceBasis = priceBasis;
+        pkg.MinPax = request.MinPax;
+        pkg.MaxPax = request.MaxPax;
+        pkg.DestinationRegionIds = CatalogWorkflow.CleanGuids(request.DestinationRegionIds);
+        pkg.ItineraryJson = CatalogMappings.SerializeJson(request.Itinerary ?? []);
+        pkg.Inclusions = CatalogWorkflow.CleanStrings(request.Inclusions);
+        pkg.Exclusions = CatalogWorkflow.CleanStrings(request.Exclusions);
+        pkg.CoverMediaId = request.CoverMediaId;
+        pkg.GalleryMediaIds = CatalogWorkflow.CleanGuids(request.GalleryMediaIds);
+    }
+}

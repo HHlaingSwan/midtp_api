@@ -1,0 +1,11 @@
+using Idtp.Entity.Entities;
+
+namespace Idtp.Service.Interfaces.Repositories;
+
+public interface IMediaRepository
+{
+    Task<MediaFile?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<MediaFile>> ListByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default);
+    void Add(MediaFile mediaFile);
+    void Remove(MediaFile mediaFile);
+}

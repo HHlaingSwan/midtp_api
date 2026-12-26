@@ -1,0 +1,97 @@
+using Idtp.Controller.Authentication;
+using Idtp.Controller.Extensions;
+using Idtp.Controller.Filters;
+using Idtp.Entity.Enums;
+using Idtp.Service.Common.Interfaces;
+using Idtp.Service.Common.Models;
+using Idtp.Service.Dtos.AdminUsers;
+using Idtp.Service.Interfaces.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Idtp.Controller.Controllers;
+
+[ApiController]
+[Idempotent]
+[Route("api/v1/admin")]
+[RequirePermission(PlatformPermissions.UsersManage)]
+public sealed class AdminUsersController(
+    IAdminUserService adminUserService,
+    ICurrentUser currentUser) : ControllerBase
+{
+    [HttpGet("users")]
+    [ProducesResponseType(typeof(PagedResponse<AdminUserSummaryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ListUsers(
+        [FromQuery] string? audience,
+        [FromQuery] string? status,
+        [FromQuery] string? search,
+        [FromQuery] int? page,
+        [FromQuery(Name = "page_size")] int? pageSize,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminUserService.ListUsersAsync(
+            audience,
+            status,
+            search,
+            new PaginationParams(page, pageSize),
+            cancellationToken);
+
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("users/{id:guid}")]
+    [ProducesResponseType(typeof(AdminUserDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetUserById(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await adminUserService.GetUserByIdAsync(id, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPost("users")]
+    [Idempotent(Required = true)]
+    [ProducesResponseType(typeof(AdminUserDetailDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateStaffUser(
+        [FromBody] CreateStaffUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminUserService.CreateStaffUserAsync(currentUser, request, cancellationToken);
+        return result.ToCreatedResult(this, created => $"/api/v1/admin/users/{created.Id}");
+    }
+
+    [HttpPatch("users/{id:guid}/status")]
+    [ProducesResponseType(typeof(AdminUserDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateUserStatus(
+        Guid id,
+        [FromBody] UpdateUserStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminUserService.UpdateUserStatusAsync(currentUser, id, request, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpPut("users/{id:guid}/permissions")]
+    [ProducesResponseType(typeof(AdminUserDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateUserPermissions(
+        Guid id,
+        [FromBody] UpdateUserPermissionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminUserService.UpdateUserPermissionsAsync(currentUser, id, request, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("permissions")]
+    [ProducesResponseType(typeof(IReadOnlyList<PermissionDefinitionDto>), StatusCodes.Status200OK)]
+    public IActionResult GetAvailablePermissions() =>
+        Ok(adminUserService.GetAvailablePermissions());
+}

@@ -1,0 +1,49 @@
+using Idtp.Entity.Common;
+using Idtp.Entity.Enums;
+
+namespace Idtp.Entity.Entities;
+
+public sealed class User : IAuditableEntity, IVersionedEntity
+{
+    public Guid Id { get; set; }
+    public uint Version { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public string? PasswordHash { get; set; }
+    public string? GoogleId { get; set; }
+    public string? DisplayName { get; set; }
+
+    public UserAudience Audience { get; set; } = UserAudience.PublicUser;
+    public UserStatus Status { get; set; } = UserStatus.Active;
+    public bool IsSuperAdmin { get; set; }
+    public string[] Permissions { get; set; } = [];
+
+    public bool EmailVerified { get; set; }
+    public bool PhoneVerified { get; set; }
+    public string Locale { get; set; } = "en";
+    public string? NationalityCode { get; set; }
+    public Guid? RegionId { get; set; }
+    public string? Address { get; set; }
+
+    public int FailedLoginCount { get; set; }
+    public DateTimeOffset? LockedUntil { get; set; }
+    public DateTimeOffset? LastLoginAt { get; set; }
+
+    public string? VerificationTokenHash { get; set; }
+    public DateTimeOffset? VerificationExpiresAt { get; set; }
+    public string? ResetTokenHash { get; set; }
+    public DateTimeOffset? ResetExpiresAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+
+    public ICollection<UserSession> Sessions { get; set; } = new List<UserSession>();
+
+    public bool IsLockedOut(DateTimeOffset now) =>
+        Status == UserStatus.Disabled ||
+        (Status == UserStatus.Locked && (LockedUntil is null || LockedUntil > now)) ||
+        (LockedUntil is not null && LockedUntil > now);
+
+    public bool HasPermission(string permission) =>
+        IsSuperAdmin || Array.Exists(Permissions, p => string.Equals(p, permission, StringComparison.Ordinal));
+}

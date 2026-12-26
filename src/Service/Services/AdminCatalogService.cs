@@ -1,0 +1,376 @@
+using Idtp.Entity.Common;
+using Idtp.Entity.Entities;
+using Idtp.Entity.Enums;
+using Idtp.Service.Common.Interfaces;
+using Idtp.Service.Common.Models;
+using Idtp.Service.Dtos;
+using Idtp.Service.Dtos.Catalog;
+using Idtp.Service.Interfaces.Repositories;
+using Idtp.Service.Interfaces.Services;
+
+namespace Idtp.Service.Services;
+
+public sealed class AdminCatalogService(
+    IHotelRepository hotelRepository,
+    ITourRepository tourRepository,
+    IGuideRepository guideRepository,
+    ISpecialtyCatalogRepository specialtyRepository,
+    IRegionalTipRepository regionalTipRepository,
+    IAuditService auditService,
+    ICurrentUser currentUser,
+    IUnitOfWork unitOfWork,
+    IClock clock) : IAdminCatalogService
+{
+    public async Task<Result<IReadOnlyList<CatalogReviewQueueItemDto>>> ListPendingReviewQueueAsync(
+        string? listingKind,
+        CancellationToken cancellationToken = default)
+    {
+        var queue = new List<CatalogReviewQueueItemDto>();
+
+        bool Wants(string kind) =>
+            string.IsNullOrWhiteSpace(listingKind) ||
+            string.Equals(listingKind, kind, StringComparison.OrdinalIgnoreCase);
+
+        if (Wants("Hotel"))
+        {
+            queue.AddRange((await hotelRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("Hotel", x)));
+        }
+        if (Wants("TourOperator"))
+        {
+            queue.AddRange((await tourRepository.ListPendingOperatorsAsync(cancellationToken)).Select(x => ToQueueItem("TourOperator", x)));
+        }
+        if (Wants("TourPackage"))
+        {
+            queue.AddRange((await tourRepository.ListPendingPackagesAsync(cancellationToken)).Select(x => ToQueueItem("TourPackage", x)));
+        }
+        if (Wants("TourGuide"))
+        {
+            queue.AddRange((await guideRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("TourGuide", x)));
+        }
+        if (Wants("Dining"))
+        {
+            queue.AddRange((await specialtyRepository.ListPendingDiningAsync(cancellationToken)).Select(x => ToQueueItem("Dining", x)));
+        }
+        if (Wants("Wellness"))
+        {
+            queue.AddRange((await specialtyRepository.ListPendingWellnessAsync(cancellationToken)).Select(x => ToQueueItem("Wellness", x)));
+        }
+        if (Wants("Nightlife"))
+        {
+            queue.AddRange((await specialtyRepository.ListPendingNightlifeAsync(cancellationToken)).Select(x => ToQueueItem("Nightlife", x)));
+        }
+        if (Wants("GroundTransport"))
+        {
+            queue.AddRange((await specialtyRepository.ListPendingGroundTransportAsync(cancellationToken)).Select(x => ToQueueItem("GroundTransport", x)));
+        }
+        if (Wants("Retail"))
+        {
+            queue.AddRange((await specialtyRepository.ListPendingRetailAsync(cancellationToken)).Select(x => ToQueueItem("Retail", x)));
+        }
+        if (Wants("EventOrganizer"))
+        {
+            queue.AddRange((await specialtyRepository.ListPendingEventOrganizersAsync(cancellationToken)).Select(x => ToQueueItem("EventOrganizer", x)));
+        }
+
+        var ordered = queue.OrderBy(q => q.SubmittedAt).ToArray();
+        return Result<IReadOnlyList<CatalogReviewQueueItemDto>>.Success(ordered);
+    }
+
+    public async Task<Result> ReviewListingAsync(
+        string listingKind,
+        Guid listingId,
+        CatalogReviewDecisionRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!Enum.TryParse<ListingStatus>(request.Status, ignoreCase: true, out var decisionStatus))
+        {
+            return Result.Failure(
+                AppError.Validation("invalid_decision_status", "Status must be Published, ReturnedForChanges, Suspended, or Archived."));
+        }
+
+        var resolved = await FindListingWithUpdaterAsync(listingKind, listingId, cancellationToken);
+        if (resolved is null)
+        {
+            return Result.Failure(AppError.NotFound("listing_not_found", $"Listing '{listingId}' of kind '{listingKind}' was not found."));
+        }
+
+        var (listing, markUpdated) = resolved.Value;
+        if (ConcurrencyGuard.Check(listing, request.ExpectedVersion) is { } conflict)
+        {
+            return Result.Failure(conflict);
+        }
+
+        var transition = CatalogWorkflow.ApplyAdminDecision(listing, decisionStatus, request.ReviewNote, clock.UtcNow);
+        if (transition.IsFailure)
+        {
+            return transition;
+        }
+
+        markUpdated();
+        auditService.Record(currentUser.UserId, "catalog.reviewed", listingKind, listingId.ToString("D"), details: new { Status = decisionStatus.ToString() });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result> SetFeaturedAsync(
+        string listingKind,
+        Guid listingId,
+        SetFeaturedListingRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.IsFeatured && request.FeaturedOrder is < 1 or > 100)
+        {
+            return Result.Failure(
+                AppError.Validation("invalid_featured_order", "featured_order must be between 1 and 100 when is_featured is true."));
+        }
+
+        var resolved = await FindListingWithUpdaterAsync(listingKind, listingId, cancellationToken);
+        if (resolved is null)
+        {
+            return Result.Failure(AppError.NotFound("listing_not_found", $"Listing '{listingId}' of kind '{listingKind}' was not found."));
+        }
+
+        var (listing, markUpdated) = resolved.Value;
+        if (ConcurrencyGuard.Check(listing, request.ExpectedVersion) is { } conflict)
+        {
+            return Result.Failure(conflict);
+        }
+
+        if (request.IsFeatured && listing.Status != ListingStatus.Published)
+        {
+            return Result.Failure(AppError.Conflict("listing_not_published", "Only Published listings can be marked featured."));
+        }
+
+        listing.IsFeatured = request.IsFeatured;
+        listing.FeaturedOrder = request.IsFeatured ? (request.FeaturedOrder ?? 50) : null;
+
+        markUpdated();
+        auditService.Record(currentUser.UserId, "catalog.featured_updated", listingKind, listingId.ToString("D"), details: new { request.IsFeatured, listing.FeaturedOrder });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result<PagedResponse<RegionalTipDto>>> ListRegionalTipsAsync(
+        Guid? regionId,
+        string? tipType,
+        string? status,
+        string? search,
+        PaginationParams pagination,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pagination);
+
+        RegionalTipType? parsedType = null;
+        if (!string.IsNullOrWhiteSpace(tipType))
+        {
+            if (!Enum.TryParse<RegionalTipType>(tipType, true, out var tt))
+            {
+                return Result<PagedResponse<RegionalTipDto>>.Failure(AppError.Validation("invalid_tip_type", "Unknown regional tip type."));
+            }
+            parsedType = tt;
+        }
+
+        ListingStatus? parsedStatus = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<ListingStatus>(status, true, out var st))
+            {
+                return Result<PagedResponse<RegionalTipDto>>.Failure(AppError.Validation("invalid_status", "Unknown tip status."));
+            }
+            parsedStatus = st;
+        }
+
+        var (items, totalCount) = await regionalTipRepository.ListAsync(
+            regionId,
+            parsedType,
+            parsedStatus,
+            search?.Trim(),
+            pagination.Offset,
+            pagination.PageSize,
+            cancellationToken);
+
+        return Result<PagedResponse<RegionalTipDto>>.Success(
+            new PagedResponse<RegionalTipDto>(items.Select(t => t.ToDto()).ToArray(), totalCount, pagination.Page, pagination.PageSize));
+    }
+
+    public async Task<Result<RegionalTipDto>> GetRegionalTipAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var tip = await regionalTipRepository.GetByIdAsync(id, cancellationToken);
+        return tip is null
+            ? Result<RegionalTipDto>.Failure(AppError.NotFound("regional_tip_not_found", "Regional tip was not found."))
+            : Result<RegionalTipDto>.Success(tip.ToDto());
+    }
+
+    public async Task<Result<RegionalTipDto>> CreateRegionalTipAsync(
+        Guid authorUserId,
+        WriteRegionalTipRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var validation = ValidateTipRequest(request, out var tipType, out var status);
+        if (validation.IsFailure)
+        {
+            return Result<RegionalTipDto>.Failure(validation.Error!.Value);
+        }
+
+        var now = clock.UtcNow;
+        var tip = new RegionalTip
+        {
+            Id = Guid.NewGuid(),
+            RegionId = request.RegionId,
+            AuthorUserId = authorUserId,
+            Status = status,
+            TipType = tipType,
+            TitleEn = request.TitleEn.Trim(),
+            TitleMy = request.TitleMy.Trim(),
+            ContentEn = request.ContentEn.Trim(),
+            ContentMy = request.ContentMy.Trim(),
+            CoverMediaId = request.CoverMediaId,
+            GalleryMediaIds = CatalogWorkflow.CleanGuids(request.GalleryMediaIds),
+            PublishedAt = status == ListingStatus.Published ? now : null,
+            CreatedAt = now
+        };
+
+        regionalTipRepository.Add(tip);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<RegionalTipDto>.Success(tip.ToDto());
+    }
+
+    public async Task<Result<RegionalTipDto>> UpdateRegionalTipAsync(
+        Guid id,
+        WriteRegionalTipRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var validation = ValidateTipRequest(request, out var tipType, out var status);
+        if (validation.IsFailure)
+        {
+            return Result<RegionalTipDto>.Failure(validation.Error!.Value);
+        }
+
+        var tip = await regionalTipRepository.GetByIdAsync(id, cancellationToken);
+        if (tip is null)
+        {
+            return Result<RegionalTipDto>.Failure(AppError.NotFound("regional_tip_not_found", "Regional tip was not found."));
+        }
+
+        if (ConcurrencyGuard.Check(tip, request.ExpectedVersion) is { } conflict)
+        {
+            return Result<RegionalTipDto>.Failure(conflict);
+        }
+
+        tip.RegionId = request.RegionId;
+        tip.TipType = tipType;
+        tip.TitleEn = request.TitleEn.Trim();
+        tip.TitleMy = request.TitleMy.Trim();
+        tip.ContentEn = request.ContentEn.Trim();
+        tip.ContentMy = request.ContentMy.Trim();
+        tip.CoverMediaId = request.CoverMediaId;
+        tip.GalleryMediaIds = CatalogWorkflow.CleanGuids(request.GalleryMediaIds);
+
+        if (status == ListingStatus.Published && tip.Status != ListingStatus.Published)
+        {
+            tip.PublishedAt = clock.UtcNow;
+        }
+        tip.Status = status;
+
+        regionalTipRepository.Update(tip);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result<RegionalTipDto>.Success(tip.ToDto());
+    }
+
+    private static Result ValidateTipRequest(
+        WriteRegionalTipRequest request,
+        out RegionalTipType tipType,
+        out ListingStatus status)
+    {
+        tipType = RegionalTipType.General;
+        status = ListingStatus.Draft;
+
+        if (request.RegionId == Guid.Empty)
+        {
+            return Result.Failure(AppError.Validation("missing_region_id", "region_id is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.TitleEn) || string.IsNullOrWhiteSpace(request.TitleMy) ||
+            string.IsNullOrWhiteSpace(request.ContentEn) || string.IsNullOrWhiteSpace(request.ContentMy))
+        {
+            return Result.Failure(AppError.Validation("bilingual_content_required", "English and Myanmar title and content are required."));
+        }
+
+        if (!Enum.TryParse(request.TipType, ignoreCase: true, out tipType))
+        {
+            return Result.Failure(AppError.Validation("invalid_tip_type", "Unknown regional tip type."));
+        }
+
+        if (!Enum.TryParse(request.Status, ignoreCase: true, out status))
+        {
+            return Result.Failure(AppError.Validation("invalid_status", "Unknown regional tip status."));
+        }
+
+        return Result.Success();
+    }
+
+    private async Task<(ICatalogListing Listing, Action MarkUpdated)?> FindListingWithUpdaterAsync(
+        string kind,
+        Guid id,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(kind)) return null;
+
+        switch (kind.Trim().ToLowerInvariant())
+        {
+            case "hotel" or "accommodation" or "property":
+                var hotel = await hotelRepository.GetPropertyByIdAsync(id, false, ct);
+                return hotel is null ? null : (hotel, () => hotelRepository.UpdateProperty(hotel));
+
+            case "touroperator" or "operator":
+                var op = await tourRepository.GetOperatorProfileByIdAsync(id, ct);
+                return op is null ? null : (op, () => tourRepository.UpdateOperatorProfile(op));
+
+            case "tourpackage" or "package":
+                var pkg = await tourRepository.GetPackageByIdAsync(id, ct);
+                return pkg is null ? null : (pkg, () => tourRepository.UpdatePackage(pkg));
+
+            case "tourguide" or "guide":
+                var guide = await guideRepository.GetByIdAsync(id, ct);
+                return guide is null ? null : (guide, () => guideRepository.Update(guide));
+
+            case "dining" or "restaurant":
+                var dining = await specialtyRepository.GetDiningByIdAsync(id, ct);
+                return dining is null ? null : (dining, () => specialtyRepository.UpdateDining(dining));
+
+            case "wellness":
+                var wellness = await specialtyRepository.GetWellnessByIdAsync(id, ct);
+                return wellness is null ? null : (wellness, () => specialtyRepository.UpdateWellness(wellness));
+
+            case "nightlife":
+                var nightlife = await specialtyRepository.GetNightlifeByIdAsync(id, ct);
+                return nightlife is null ? null : (nightlife, () => specialtyRepository.UpdateNightlife(nightlife));
+
+            case "groundtransport" or "transport":
+                var transport = await specialtyRepository.GetGroundTransportByIdAsync(id, ct);
+                return transport is null ? null : (transport, () => specialtyRepository.UpdateGroundTransport(transport));
+
+            case "retail" or "souvenir":
+                var retail = await specialtyRepository.GetRetailByIdAsync(id, ct);
+                return retail is null ? null : (retail, () => specialtyRepository.UpdateRetail(retail));
+
+            case "eventorganizer" or "event":
+                var ev = await specialtyRepository.GetEventOrganizerByIdAsync(id, ct);
+                return ev is null ? null : (ev, () => specialtyRepository.UpdateEventOrganizer(ev));
+
+            default:
+                return null;
+        }
+    }
+
+    private static CatalogReviewQueueItemDto ToQueueItem(string kind, ICatalogListing item) =>
+        new(kind, item.Id, item.OrganizationId, item.RegionId, item.NameEn, item.NameMy, item.Status.ToString(), item.SubmittedAt, item.Version);
+}

@@ -1,0 +1,77 @@
+using Idtp.DBAccess.Context;
+using Idtp.DBAccess.Email;
+using Idtp.DBAccess.Repositories;
+using Idtp.DBAccess.Security;
+using Idtp.DBAccess.Seeding;
+using Idtp.DBAccess.Storage;
+using Idtp.DBAccess.Time;
+using Idtp.DBAccess.Workers;
+using Idtp.Service.Common.Interfaces;
+using Idtp.Service.Interfaces.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Idtp.DBAccess;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddDBAccess(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+
+        services.Configure<GoogleAuthOptions>(configuration.GetSection(GoogleAuthOptions.SectionName));
+        services.Configure<BootstrapAdminOptions>(configuration.GetSection(BootstrapAdminOptions.SectionName));
+        services.Configure<MediaStorageOptions>(configuration.GetSection(MediaStorageOptions.SectionName));
+        services.Configure<SmtpSettings>(configuration.GetSection(SmtpSettings.SectionName));
+
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<IMediaStorage, LocalDiskMediaStorage>();
+        services.AddSingleton<SmtpClientTransport>();
+        services.AddScoped<IEmailSender, OutboxEmailSender>();
+        services.AddMemoryCache();
+
+        services.AddHttpClient<IGoogleTokenVerifier, GoogleTokenVerifier>(client =>
+            client.Timeout = TimeSpan.FromSeconds(10));
+
+        services.AddDbContext<AppDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, npgsql =>
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
+            options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
+        });
+
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ISessionRepository, SessionRepository>();
+        services.AddScoped<IRegionRepository, RegionRepository>();
+        services.AddScoped<INationalityRepository, NationalityRepository>();
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<IMediaRepository, MediaRepository>();
+        services.AddScoped<IHotelRepository, HotelRepository>();
+        services.AddScoped<ITourRepository, TourRepository>();
+        services.AddScoped<IGuideRepository, GuideRepository>();
+        services.AddScoped<ISpecialtyCatalogRepository, SpecialtyCatalogRepository>();
+        services.AddScoped<IRegionalTipRepository, RegionalTipRepository>();
+        services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IEnquiryRepository, EnquiryRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IAuditRepository, AuditRepository>();
+        services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<IIdempotencyRepository, IdempotencyRepository>();
+
+        services.AddHostedService<BookingExpiryBackgroundService>();
+        services.AddHostedService<EmailOutboxBackgroundService>();
+
+        services.AddHealthChecks()
+            .AddDbContextCheck<AppDbContext>("database", tags: ["ready"]);
+
+        return services;
+    }
+}
