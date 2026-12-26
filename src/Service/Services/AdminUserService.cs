@@ -116,13 +116,19 @@ public sealed class AdminUserService(
             locale = parsedLocale.Value;
         }
 
-        var permissionsResult = ValidateAndCheckDelegation(actor, request.Permissions ?? []);
-        if (permissionsResult.IsFailure)
+        if (request.Permissions is { Count: > 0 })
         {
-            return Result<AdminUserDetailDto>.Failure(permissionsResult.Error!.Value);
+            return Result<AdminUserDetailDto>.Failure(
+                AppError.Validation("direct_permissions_not_allowed", "Direct user permissions are not allowed. Assign permissions by creating and assigning a role."));
         }
 
         var roleIds = (request.RoleIds ?? []).Distinct().ToArray();
+        if (roleIds.Length == 0)
+        {
+            return Result<AdminUserDetailDto>.Failure(
+                AppError.Validation("roles_required", "Assign at least one role to the staff account."));
+        }
+
         var rolesCheck = await ValidateRoleAssignmentDelegationAsync(actor, roleIds, cancellationToken);
         if (rolesCheck.IsFailure)
         {
@@ -153,7 +159,7 @@ public sealed class AdminUserService(
             EmailVerified = true,
             PhoneVerified = phone is not null,
             Locale = locale,
-            Permissions = permissionsResult.Value!,
+            Permissions = [],
             CreatedAt = clock.UtcNow
         };
 

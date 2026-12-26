@@ -1,9 +1,10 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <RootNamespace>Idtp.Controller</RootNamespace>
     <AssemblyName>Idtp.Controller</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
+    <UserSecretsId>1ce34671-92ca-4a98-bf82-57ef31cf008e</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

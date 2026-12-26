@@ -94,10 +94,40 @@ public sealed class AdminOrganizationService(
         if (string.IsNullOrWhiteSpace(request.LegalNameEn) || string.IsNullOrWhiteSpace(request.LegalNameMy))
         {
             return Result<OrganizationDto>.Failure(
-                AppError.Validation("missing_legal_names", "Both legal_name_en and legal_name_my are required."));
+                AppError.Validation("missing_legal_names", "Both English and Myanmar legal business names are required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.LicenseNumber))
+        {
+            return Result<OrganizationDto>.Failure(
+                AppError.Validation("missing_license_number", "License number is required."));
         }
 
         var now = clock.UtcNow;
+        if (request.YearEstablished is null || request.YearEstablished < 1800 || request.YearEstablished > now.Year + 1)
+        {
+            return Result<OrganizationDto>.Failure(
+                AppError.Validation("invalid_year_established", $"A valid year established between 1800 and {now.Year + 1} is required."));
+        }
+
+        if (request.RegionId is null || request.TownshipId is null)
+        {
+            return Result<OrganizationDto>.Failure(
+                AppError.Validation("missing_location", "State/Region and Township are required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.OwnerEmail))
+        {
+            return Result<OrganizationDto>.Failure(
+                AppError.Validation("missing_owner_email", "Business owner email is required."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.OwnerDisplayName))
+        {
+            return Result<OrganizationDto>.Failure(
+                AppError.Validation("missing_owner_name", "Business owner name is required."));
+        }
+
         User? ownerUser = null;
 
         if (!string.IsNullOrWhiteSpace(request.OwnerEmail))
