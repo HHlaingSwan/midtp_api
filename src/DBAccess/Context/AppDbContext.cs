@@ -11,6 +11,10 @@ internal sealed class AppDbContext(
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<Permission> Permissions => Set<Permission>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<Region> Regions => Set<Region>();
     public DbSet<Nationality> Nationalities => Set<Nationality>();
     public DbSet<Organization> Organizations => Set<Organization>();

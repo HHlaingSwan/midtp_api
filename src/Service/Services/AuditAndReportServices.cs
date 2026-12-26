@@ -14,6 +14,7 @@ namespace Idtp.Service.Services;
 
 public sealed class AuditService(
     IAuditRepository auditRepository,
+    ICurrentUser currentUser,
     IClock clock) : IAuditService
 {
     private const int MaxExportRows = 5000;
@@ -29,18 +30,30 @@ public sealed class AuditService(
         string? ipAddress = null,
         string? traceId = null)
     {
-        var resolvedTraceId = traceId ?? Activity.Current?.TraceId.ToHexString();
+        var resolvedActorId = actorUserId is null || actorUserId == Guid.Empty
+            ? (currentUser.UserId == Guid.Empty ? null : currentUser.UserId)
+            : actorUserId;
+        var resolvedEmail = !string.IsNullOrWhiteSpace(actorEmail)
+            ? actorEmail
+            : currentUser.Email;
+        var resolvedIp = !string.IsNullOrWhiteSpace(ipAddress)
+            ? ipAddress
+            : currentUser.IpAddress;
+        var resolvedTraceId = !string.IsNullOrWhiteSpace(traceId)
+            ? traceId
+            : currentUser.TraceId ?? Activity.Current?.TraceId.ToHexString();
+
         auditRepository.Add(new AuditLog
         {
             Id = Guid.NewGuid(),
-            ActorUserId = actorUserId == Guid.Empty ? null : actorUserId,
-            ActorEmail = actorEmail,
+            ActorUserId = resolvedActorId,
+            ActorEmail = resolvedEmail,
             Action = action,
             EntityType = entityType,
             EntityId = entityId,
             Outcome = outcome,
             DetailsJson = details is null ? null : CatalogMappings.SerializeJson(details),
-            IpAddress = ipAddress,
+            IpAddress = resolvedIp,
             TraceId = resolvedTraceId,
             CreatedAt = clock.UtcNow
         });
@@ -384,5 +397,200 @@ public sealed class AdminReportService(
     {
         var items = await reportRepository.ListOrganizationListingsAsync(organizationId, cancellationToken);
         return Result<IReadOnlyList<CatalogExportRowDto>>.Success(items);
+    }
+
+    public async Task<Result<IReadOnlyList<ListingPerformanceReportRowDto>>> ListOrganizationListingPerformanceAsync(
+        Guid organizationId,
+        Guid? regionId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        if (fromUtc.HasValue && toUtc.HasValue && toUtc.Value < fromUtc.Value)
+        {
+            return Result<IReadOnlyList<ListingPerformanceReportRowDto>>.Failure(
+                AppError.Validation("invalid_date_window", "to_utc must be greater than or equal to from_utc."));
+        }
+
+        var items = await reportRepository.ListOrganizationListingPerformanceAsync(
+            organizationId,
+            regionId,
+            fromUtc,
+            toUtc,
+            clock.UtcNow,
+            cancellationToken);
+
+        return Result<IReadOnlyList<ListingPerformanceReportRowDto>>.Success(items);
+    }
+
+    public async Task<Result<IReadOnlyList<RegionalReportSummaryRowDto>>> GetRegionalSummaryAsync(
+        string? category,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        StakeholderCategory? parsedCategory = null;
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            if (!Enum.TryParse<StakeholderCategory>(category, true, out var cat))
+            {
+                return Result<IReadOnlyList<RegionalReportSummaryRowDto>>.Failure(
+                    AppError.Validation("invalid_category", "Unknown stakeholder category."));
+            }
+            parsedCategory = cat;
+        }
+
+        if (fromUtc.HasValue && toUtc.HasValue && toUtc.Value < fromUtc.Value)
+        {
+            return Result<IReadOnlyList<RegionalReportSummaryRowDto>>.Failure(
+                AppError.Validation("invalid_date_window", "to_utc must be greater than or equal to from_utc."));
+        }
+
+        var rows = await reportRepository.GetRegionalSummaryReportAsync(
+            parsedCategory,
+            fromUtc,
+            toUtc,
+            clock.UtcNow,
+            cancellationToken);
+
+        return Result<IReadOnlyList<RegionalReportSummaryRowDto>>.Success(rows);
+    }
+
+    public async Task<Result<CsvExportFile>> ExportRegionalSummaryCsvAsync(
+        string? category,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var summaryResult = await GetRegionalSummaryAsync(category, fromUtc, toUtc, cancellationToken);
+        if (summaryResult.IsFailure)
+        {
+            return Result<CsvExportFile>.Failure(summaryResult.Error!.Value);
+        }
+
+        var rows = summaryResult.Value!;
+        var headers = new[]
+        {
+            "region_code", "region_name_en", "region_name_my", "active_providers",
+            "published_listings", "pending_review_listings", "total_listings",
+            "confirmed_bookings", "pending_bookings", "total_bookings", "total_units_or_pax",
+            "confirmed_amount_mmk", "confirmed_amount_usd", "total_enquiries"
+        };
+
+        var csvBytes = CsvBuilder.Build(
+            headers,
+            rows.Select(r => (IReadOnlyList<string?>)
+            [
+                r.RegionCode,
+                r.RegionNameEn,
+                r.RegionNameMy,
+                r.ActiveProvidersCount.ToString(CultureInfo.InvariantCulture),
+                r.PublishedListings.ToString(CultureInfo.InvariantCulture),
+                r.PendingReviewListings.ToString(CultureInfo.InvariantCulture),
+                r.TotalListings.ToString(CultureInfo.InvariantCulture),
+                r.ConfirmedBookings.ToString(CultureInfo.InvariantCulture),
+                r.PendingBookings.ToString(CultureInfo.InvariantCulture),
+                r.TotalBookings.ToString(CultureInfo.InvariantCulture),
+                r.TotalUnitsOrPax.ToString(CultureInfo.InvariantCulture),
+                r.ConfirmedAmountMmk.ToString("0.00", CultureInfo.InvariantCulture),
+                r.ConfirmedAmountUsd.ToString("0.00", CultureInfo.InvariantCulture),
+                r.TotalEnquiries.ToString(CultureInfo.InvariantCulture)
+            ]));
+
+        var fileName = string.Create(CultureInfo.InvariantCulture, $"regional-summary-{clock.UtcNow:yyyyMMdd-HHmmss}.csv");
+        return Result<CsvExportFile>.Success(new CsvExportFile(csvBytes, fileName));
+    }
+}
+
+public sealed class ProviderReportService(
+    IReportRepository reportRepository,
+    IOrganizationAccessGuard accessGuard,
+    IClock clock) : IProviderReportService
+{
+    public async Task<Result<ProviderOrganizationReportDto>> GetOrganizationReportAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid? regionId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            requiredPermission: OrganizationPermissions.AnalyticsView,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<ProviderOrganizationReportDto>.Failure(access.Error!.Value);
+        }
+
+        if (fromUtc.HasValue && toUtc.HasValue && toUtc.Value < fromUtc.Value)
+        {
+            return Result<ProviderOrganizationReportDto>.Failure(
+                AppError.Validation("invalid_date_window", "to_utc must be greater than or equal to from_utc."));
+        }
+
+        var report = await reportRepository.GetProviderOrganizationReportAsync(
+            organizationId,
+            regionId,
+            fromUtc,
+            toUtc,
+            clock.UtcNow,
+            cancellationToken);
+
+        return report is null
+            ? Result<ProviderOrganizationReportDto>.Failure(AppError.NotFound("organization_not_found", "Organization was not found."))
+            : Result<ProviderOrganizationReportDto>.Success(report);
+    }
+
+    public async Task<Result<CsvExportFile>> ExportOrganizationReportCsvAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid? regionId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var reportResult = await GetOrganizationReportAsync(userId, organizationId, regionId, fromUtc, toUtc, cancellationToken);
+        if (reportResult.IsFailure)
+        {
+            return Result<CsvExportFile>.Failure(reportResult.Error!.Value);
+        }
+
+        var report = reportResult.Value!;
+        var headers = new[]
+        {
+            "listing_kind", "listing_id", "name_en", "name_my", "region_code", "region_name_en",
+            "status", "confirmed_bookings", "pending_bookings", "total_bookings",
+            "total_units_or_pax", "confirmed_amount_mmk", "confirmed_amount_usd",
+            "total_enquiries", "published_at_utc", "created_at_utc"
+        };
+
+        var csvBytes = CsvBuilder.Build(
+            headers,
+            report.Listings.Select(r => (IReadOnlyList<string?>)
+            [
+                r.ListingKind,
+                r.ListingId.ToString("D"),
+                r.NameEn,
+                r.NameMy,
+                r.RegionCode,
+                r.RegionNameEn,
+                r.Status,
+                r.ConfirmedBookings.ToString(CultureInfo.InvariantCulture),
+                r.PendingBookings.ToString(CultureInfo.InvariantCulture),
+                r.TotalBookings.ToString(CultureInfo.InvariantCulture),
+                r.TotalUnitsOrPax.ToString(CultureInfo.InvariantCulture),
+                r.ConfirmedAmountMmk.ToString("0.00", CultureInfo.InvariantCulture),
+                r.ConfirmedAmountUsd.ToString("0.00", CultureInfo.InvariantCulture),
+                r.TotalEnquiries.ToString(CultureInfo.InvariantCulture),
+                r.PublishedAt?.ToString("O", CultureInfo.InvariantCulture),
+                r.CreatedAt.ToString("O", CultureInfo.InvariantCulture)
+            ]));
+
+        var fileName = string.Create(CultureInfo.InvariantCulture, $"provider-listings-report-{clock.UtcNow:yyyyMMdd-HHmmss}.csv");
+        return Result<CsvExportFile>.Success(new CsvExportFile(csvBytes, fileName));
     }
 }

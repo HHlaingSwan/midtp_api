@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using Idtp.Entity.Enums;
 using Idtp.Service.Common.Interfaces;
@@ -6,7 +7,8 @@ namespace Idtp.Controller.Authentication;
 
 public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICurrentUser
 {
-    private ClaimsPrincipal? Principal => httpContextAccessor.HttpContext?.User;
+    private HttpContext? HttpContext => httpContextAccessor.HttpContext;
+    private ClaimsPrincipal? Principal => HttpContext?.User;
 
     public bool IsAuthenticated => Principal?.Identity?.IsAuthenticated == true;
 
@@ -19,6 +21,13 @@ public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICur
         Guid.TryParse(Principal?.FindFirstValue(AuthClaims.SessionId), out var id)
             ? id
             : Guid.Empty;
+
+    public string? Email => Principal?.FindFirstValue(ClaimTypes.Email);
+
+    public string? IpAddress => HttpContext?.Connection.RemoteIpAddress?.ToString();
+
+    public string? TraceId =>
+        Activity.Current?.TraceId.ToHexString() ?? HttpContext?.TraceIdentifier;
 
     public UserAudience Audience =>
         Enum.TryParse<UserAudience>(Principal?.FindFirstValue(AuthClaims.Audience), out var audience)

@@ -60,7 +60,7 @@ public sealed class AdminOrganizationsController(
         CancellationToken cancellationToken)
     {
         var result = await adminOrganizationService.CreateOrganizationAsync(currentUser, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/admin/organizations/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/admin/organizations/{created.Id}", "Business organization registered successfully.");
     }
 
     [HttpPatch("{id:guid}")]
@@ -73,7 +73,7 @@ public sealed class AdminOrganizationsController(
         CancellationToken cancellationToken)
     {
         var result = await adminOrganizationService.UpdateOrganizationAsync(id, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Organization details updated successfully.");
     }
 
     [HttpPatch("{id:guid}/status")]
@@ -87,7 +87,7 @@ public sealed class AdminOrganizationsController(
         CancellationToken cancellationToken)
     {
         var result = await adminOrganizationService.UpdateStatusAsync(currentUser, id, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Organization verification status updated successfully.");
     }
 
     [HttpPut("{id:guid}/category")]
@@ -101,7 +101,7 @@ public sealed class AdminOrganizationsController(
         CancellationToken cancellationToken)
     {
         var result = await adminOrganizationService.ChangeCategoryAsync(id, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Organization category updated successfully.");
     }
 
     [HttpGet("{id:guid}/members")]
@@ -124,7 +124,7 @@ public sealed class AdminOrganizationsController(
         CancellationToken cancellationToken)
     {
         var result = await adminOrganizationService.InviteMemberAsync(id, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/admin/organizations/{id}/members/{created.Member.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/admin/organizations/{id}/members/{created.Member.Id}", "Organization invitation sent successfully.");
     }
 
     [HttpPatch("{id:guid}/members/{memberId:guid}")]
@@ -138,6 +138,6 @@ public sealed class AdminOrganizationsController(
         CancellationToken cancellationToken)
     {
         var result = await adminOrganizationService.UpdateMemberAsync(id, memberId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Organization member updated successfully.");
     }
 }

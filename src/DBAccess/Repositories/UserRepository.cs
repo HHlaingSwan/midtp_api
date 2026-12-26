@@ -8,17 +8,23 @@ namespace Idtp.DBAccess.Repositories;
 
 internal sealed class UserRepository(AppDbContext dbContext) : IUserRepository
 {
+    private IQueryable<User> UsersWithRoles() =>
+        dbContext.Users
+            .Include(u => u.UserRoles)
+                .ThenInclude(ur => ur.Role!)
+                    .ThenInclude(r => r.RolePermissions);
+
     public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        dbContext.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+        UsersWithRoles().FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
 
     public Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default) =>
-        dbContext.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+        UsersWithRoles().FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
 
     public Task<User?> GetByPhoneAsync(string normalizedPhone, CancellationToken cancellationToken = default) =>
-        dbContext.Users.FirstOrDefaultAsync(u => u.Phone == normalizedPhone, cancellationToken);
+        UsersWithRoles().FirstOrDefaultAsync(u => u.Phone == normalizedPhone, cancellationToken);
 
     public Task<User?> GetByGoogleIdAsync(string googleId, CancellationToken cancellationToken = default) =>
-        dbContext.Users.FirstOrDefaultAsync(u => u.GoogleId == googleId, cancellationToken);
+        UsersWithRoles().FirstOrDefaultAsync(u => u.GoogleId == googleId, cancellationToken);
 
     public Task<bool> EmailExistsAsync(
         string normalizedEmail,
@@ -67,6 +73,9 @@ internal sealed class UserRepository(AppDbContext dbContext) : IUserRepository
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
+            .Include(u => u.UserRoles)
+                .ThenInclude(ur => ur.Role!)
+                    .ThenInclude(r => r.RolePermissions)
             .OrderByDescending(u => u.CreatedAt)
             .ThenByDescending(u => u.Id)
             .Skip(offset)

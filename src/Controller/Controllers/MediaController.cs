@@ -1,4 +1,5 @@
 using Idtp.Controller.Extensions;
+using Idtp.Controller.Models;
 using Idtp.Service.Common.Interfaces;
 using Idtp.Service.Dtos.Catalog;
 using Idtp.Service.Interfaces.Services;
@@ -30,12 +31,7 @@ public sealed class MediaController(
     {
         if (file is null || file.Length == 0)
         {
-            return BadRequest(new ProblemDetails
-            {
-                Status = StatusCodes.Status400BadRequest,
-                Title = "Validation error",
-                Detail = "A non-empty file is required."
-            });
+            return BadRequest(ApiResponse.Fail("Please choose a non-empty file to upload."));
         }
 
         await using var stream = file.OpenReadStream();
@@ -51,7 +47,7 @@ public sealed class MediaController(
             altTextMy,
             cancellationToken);
 
-        return result.ToCreatedResult(this, created => $"/api/v1/media/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/media/{created.Id}", "Media file uploaded successfully.");
     }
 
     [HttpPost("links")]
@@ -64,7 +60,7 @@ public sealed class MediaController(
         CancellationToken cancellationToken)
     {
         var result = await mediaService.CreateExternalLinkAsync(currentUser, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/media/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/media/{created.Id}", "External media link added successfully.");
     }
 
     [HttpGet("{id:guid}")]
@@ -113,6 +109,6 @@ public sealed class MediaController(
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var result = await mediaService.DeleteAsync(currentUser, id, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Media item deleted successfully.");
     }
 }

@@ -48,7 +48,8 @@ public sealed class SessionAuthenticationHandler(
         }
 
         var user = session.User;
-        var claims = new List<Claim>(6 + user.Permissions.Length)
+        var effectivePermissions = user.GetEffectivePermissions();
+        var claims = new List<Claim>(6 + effectivePermissions.Length)
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString("D")),
             new(AuthClaims.SessionId, session.Id.ToString("D")),
@@ -61,7 +62,7 @@ public sealed class SessionAuthenticationHandler(
             claims.Add(new Claim(ClaimTypes.Email, user.Email));
         }
 
-        foreach (var permission in user.Permissions)
+        foreach (var permission in effectivePermissions)
         {
             claims.Add(new Claim(AuthClaims.Permission, permission));
         }
@@ -75,42 +76,27 @@ public sealed class SessionAuthenticationHandler(
 
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
-        await WriteProblemAsync(
+        await WriteErrorAsync(
             StatusCodes.Status401Unauthorized,
-            "Unauthorized",
-            "unauthorized",
-            "A valid Bearer session token is required.");
+            "Your session has expired or you are not signed in. Please sign in to continue.");
     }
 
     protected override async Task HandleForbiddenAsync(AuthenticationProperties properties)
     {
-        await WriteProblemAsync(
+        await WriteErrorAsync(
             StatusCodes.Status403Forbidden,
-            "Forbidden",
-            "insufficient_permissions",
             "You do not have permission to perform this action.");
     }
 
-    private async Task WriteProblemAsync(int statusCode, string title, string errorCode, string detail)
+    private async Task WriteErrorAsync(int statusCode, string message)
     {
         if (Response.HasStarted)
         {
             return;
         }
 
-        var traceId = Activity.Current?.TraceId.ToHexString() ?? Context.TraceIdentifier;
-        var problem = new ProblemDetails
-        {
-            Status = statusCode,
-            Title = title,
-            Detail = detail,
-            Instance = Request.Path
-        };
-        problem.Extensions["error_code"] = errorCode;
-        problem.Extensions["trace_id"] = traceId;
-
         Response.StatusCode = statusCode;
-        Response.ContentType = "application/problem+json";
-        await Response.WriteAsJsonAsync(problem, Context.RequestAborted);
+        Response.ContentType = "application/json; charset=utf-8";
+        await Response.WriteAsJsonAsync(Models.ApiResponse.Fail(message), Context.RequestAborted);
     }
 }

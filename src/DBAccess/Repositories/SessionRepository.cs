@@ -12,8 +12,11 @@ internal sealed class SessionRepository(AppDbContext dbContext) : ISessionReposi
         DateTimeOffset now,
         CancellationToken cancellationToken = default) =>
         dbContext.UserSessions
-            .Include(s => s.User)
-            .AsSingleQuery()
+            .Include(s => s.User!)
+                .ThenInclude(u => u.UserRoles)
+                    .ThenInclude(ur => ur.Role!)
+                        .ThenInclude(r => r.RolePermissions)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(
                 s => s.TokenHash == tokenHash && s.RevokedAt == null && s.ExpiresAt > now,
                 cancellationToken);

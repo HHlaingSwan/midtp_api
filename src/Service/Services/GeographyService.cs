@@ -2,6 +2,7 @@ using Idtp.Entity.Common;
 using Idtp.Entity.Entities;
 using Idtp.Entity.Enums;
 using Idtp.Entity.ValueObjects;
+using Idtp.Service.Common.Interfaces;
 using Idtp.Service.Dtos;
 using Idtp.Service.Dtos.Geography;
 using Idtp.Service.Interfaces.Repositories;
@@ -11,8 +12,11 @@ namespace Idtp.Service.Services;
 
 public sealed class GeographyService(
     IRegionRepository regionRepository,
-    INationalityRepository nationalityRepository) : IGeographyService
+    INationalityRepository nationalityRepository,
+    ICacheService cacheService) : IGeographyService
 {
+    private static readonly TimeSpan GeoCacheTtl = TimeSpan.FromMinutes(30);
+
     public async Task<Result<IReadOnlyList<RegionNodeDto>>> ListCountriesAsync(
         string? locale,
         CancellationToken cancellationToken = default)
@@ -22,15 +26,23 @@ public sealed class GeographyService(
             return Result<IReadOnlyList<RegionNodeDto>>.Failure(InvalidLocaleError());
         }
 
-        var active = await regionRepository.GetAllActiveCachedAsync(cancellationToken);
-        var countries = active
-            .Where(r => r.Level == RegionLevel.Country)
-            .OrderBy(r => r.SortOrder)
-            .ThenBy(r => r.NameEn, StringComparer.OrdinalIgnoreCase)
-            .Select(r => r.ToNodeDto(resolvedLocale))
-            .ToArray();
+        return await cacheService.GetOrCreateSuccessAsync<IReadOnlyList<RegionNodeDto>>(
+            CacheNamespaces.Geography,
+            $"countries:{resolvedLocale}",
+            GeoCacheTtl,
+            async ct =>
+            {
+                var active = await regionRepository.GetAllActiveCachedAsync(ct);
+                IReadOnlyList<RegionNodeDto> countries = active
+                    .Where(r => r.Level == RegionLevel.Country)
+                    .OrderBy(r => r.SortOrder)
+                    .ThenBy(r => r.NameEn, StringComparer.OrdinalIgnoreCase)
+                    .Select(r => r.ToNodeDto(resolvedLocale))
+                    .ToArray();
 
-        return Result<IReadOnlyList<RegionNodeDto>>.Success(countries);
+                return Result<IReadOnlyList<RegionNodeDto>>.Success(countries);
+            },
+            cancellationToken);
     }
 
     public async Task<Result<IReadOnlyList<RegionNodeDto>>> ListRegionsAsync(
@@ -57,40 +69,50 @@ public sealed class GeographyService(
             parsedLevel = lvl;
         }
 
-        var active = await regionRepository.GetAllActiveCachedAsync(cancellationToken);
-        var query = active.AsEnumerable();
+        var trimmedSearch = search?.Trim() ?? string.Empty;
+        var cacheKey = $"regions:{parentId}:{countryId}:{parsedLevel}:{trimmedSearch.ToLowerInvariant()}:{resolvedLocale}";
 
-        if (parentId.HasValue)
-        {
-            query = query.Where(r => r.ParentId == parentId.Value);
-        }
+        return await cacheService.GetOrCreateSuccessAsync<IReadOnlyList<RegionNodeDto>>(
+            CacheNamespaces.Geography,
+            cacheKey,
+            GeoCacheTtl,
+            async ct =>
+            {
+                var active = await regionRepository.GetAllActiveCachedAsync(ct);
+                var query = active.AsEnumerable();
 
-        if (countryId.HasValue)
-        {
-            query = query.Where(r => r.CountryId == countryId.Value || r.Id == countryId.Value);
-        }
+                if (parentId.HasValue)
+                {
+                    query = query.Where(r => r.ParentId == parentId.Value);
+                }
 
-        if (parsedLevel.HasValue)
-        {
-            query = query.Where(r => r.Level == parsedLevel.Value);
-        }
+                if (countryId.HasValue)
+                {
+                    query = query.Where(r => r.CountryId == countryId.Value || r.Id == countryId.Value);
+                }
 
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            query = query.Where(r =>
-                r.NameEn.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                r.NameMy.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                r.Code.Contains(term, StringComparison.OrdinalIgnoreCase));
-        }
+                if (parsedLevel.HasValue)
+                {
+                    query = query.Where(r => r.Level == parsedLevel.Value);
+                }
 
-        var results = query
-            .OrderBy(r => r.SortOrder)
-            .ThenBy(r => r.NameEn, StringComparer.OrdinalIgnoreCase)
-            .Select(r => r.ToNodeDto(resolvedLocale))
-            .ToArray();
+                if (!string.IsNullOrWhiteSpace(trimmedSearch))
+                {
+                    query = query.Where(r =>
+                        r.NameEn.Contains(trimmedSearch, StringComparison.OrdinalIgnoreCase) ||
+                        r.NameMy.Contains(trimmedSearch, StringComparison.OrdinalIgnoreCase) ||
+                        r.Code.Contains(trimmedSearch, StringComparison.OrdinalIgnoreCase));
+                }
 
-        return Result<IReadOnlyList<RegionNodeDto>>.Success(results);
+                IReadOnlyList<RegionNodeDto> results = query
+                    .OrderBy(r => r.SortOrder)
+                    .ThenBy(r => r.NameEn, StringComparer.OrdinalIgnoreCase)
+                    .Select(r => r.ToNodeDto(resolvedLocale))
+                    .ToArray();
+
+                return Result<IReadOnlyList<RegionNodeDto>>.Success(results);
+            },
+            cancellationToken);
     }
 
     public async Task<Result<RegionDetailDto>> GetRegionDetailAsync(
@@ -153,21 +175,29 @@ public sealed class GeographyService(
             return Result<IReadOnlyList<RegionTreeNodeDto>>.Failure(InvalidLocaleError());
         }
 
-        var active = await regionRepository.GetAllActiveCachedAsync(cancellationToken);
-        var childrenLookup = active
-            .Where(r => r.ParentId.HasValue)
-            .OrderBy(r => r.SortOrder)
-            .ThenBy(r => r.NameEn, StringComparer.OrdinalIgnoreCase)
-            .ToLookup(r => r.ParentId!.Value);
+        return await cacheService.GetOrCreateSuccessAsync<IReadOnlyList<RegionTreeNodeDto>>(
+            CacheNamespaces.Geography,
+            $"tree:{countryId}:{resolvedLocale}",
+            GeoCacheTtl,
+            async ct =>
+            {
+                var active = await regionRepository.GetAllActiveCachedAsync(ct);
+                var childrenLookup = active
+                    .Where(r => r.ParentId.HasValue)
+                    .OrderBy(r => r.SortOrder)
+                    .ThenBy(r => r.NameEn, StringComparer.OrdinalIgnoreCase)
+                    .ToLookup(r => r.ParentId!.Value);
 
-        var roots = active
-            .Where(r => r.Level == RegionLevel.Country && (!countryId.HasValue || r.Id == countryId.Value))
-            .OrderBy(r => r.SortOrder)
-            .ThenBy(r => r.NameEn, StringComparer.OrdinalIgnoreCase)
-            .Select(root => BuildTreeNode(root, childrenLookup, resolvedLocale, depth: 0))
-            .ToArray();
+                IReadOnlyList<RegionTreeNodeDto> roots = active
+                    .Where(r => r.Level == RegionLevel.Country && (!countryId.HasValue || r.Id == countryId.Value))
+                    .OrderBy(r => r.SortOrder)
+                    .ThenBy(r => r.NameEn, StringComparer.OrdinalIgnoreCase)
+                    .Select(root => BuildTreeNode(root, childrenLookup, resolvedLocale, depth: 0))
+                    .ToArray();
 
-        return Result<IReadOnlyList<RegionTreeNodeDto>>.Success(roots);
+                return Result<IReadOnlyList<RegionTreeNodeDto>>.Success(roots);
+            },
+            cancellationToken);
     }
 
     public async Task<Result<IReadOnlyList<NationalityDto>>> ListNationalitiesAsync(
@@ -226,7 +256,7 @@ public sealed class GeographyService(
     {
         if (string.IsNullOrWhiteSpace(input))
         {
-            locale = "en";
+            locale = LocaleCode.Default.Value;
             return true;
         }
 
@@ -241,5 +271,5 @@ public sealed class GeographyService(
     }
 
     private static AppError InvalidLocaleError() =>
-        AppError.Validation("invalid_locale", "Locale must be 'en' or 'my'.");
+        AppError.Validation("invalid_locale", LocaleCode.ValidationMessage);
 }

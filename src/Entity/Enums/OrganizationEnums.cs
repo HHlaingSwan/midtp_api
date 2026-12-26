@@ -28,6 +28,7 @@ public static class OrganizationPermissions
     public const string BookingReview = "booking.review";
     public const string MembersManage = "members.manage";
     public const string MediaManage = "media.manage";
+    public const string AnalyticsView = "analytics.view";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -35,7 +36,8 @@ public static class OrganizationPermissions
         CatalogSubmit,
         BookingReview,
         MembersManage,
-        MediaManage
+        MediaManage,
+        AnalyticsView
     ];
 
     private static readonly HashSet<string> ValidSet =

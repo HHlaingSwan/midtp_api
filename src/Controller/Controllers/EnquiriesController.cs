@@ -1,11 +1,13 @@
 using Idtp.Controller.Extensions;
 using Idtp.Controller.Filters;
+using Idtp.Controller.Options;
 using Idtp.Service.Common.Interfaces;
 using Idtp.Service.Common.Models;
 using Idtp.Service.Dtos.Bookings;
 using Idtp.Service.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Idtp.Controller.Controllers;
 
@@ -18,6 +20,7 @@ public sealed class EnquiriesController(
 {
     [HttpPost("api/v1/enquiries")]
     [Idempotent(Required = true)]
+    [EnableRateLimiting(RateLimitPolicies.PublicWrite)]
     [ProducesResponseType(typeof(TravelerEnquiryDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -26,7 +29,7 @@ public sealed class EnquiriesController(
         CancellationToken cancellationToken)
     {
         var result = await enquiryService.CreateEnquiryAsync(currentUser.UserId, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/enquiries/me/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/enquiries/me/{created.Id}", "Enquiry sent to the provider successfully.");
     }
 
     [HttpGet("api/v1/enquiries/me")]
@@ -91,6 +94,6 @@ public sealed class EnquiriesController(
             request,
             cancellationToken);
 
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Reply sent to traveler successfully.");
     }
 }

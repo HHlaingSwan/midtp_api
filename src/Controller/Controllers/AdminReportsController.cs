@@ -71,13 +71,52 @@ public sealed class AdminReportsController(IAdminReportService reportService) : 
         return result.ToActionResult(this);
     }
 
-    [HttpGet("organizations/{organizationId:guid}/listings")]
-    [ProducesResponseType(typeof(IReadOnlyList<CatalogExportRowDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListOrganizationListings(
-        Guid organizationId,
+    [HttpGet("regions")]
+    [ProducesResponseType(typeof(IReadOnlyList<RegionalReportSummaryRowDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetRegionalSummary(
+        [FromQuery] string? category,
+        [FromQuery(Name = "from_utc")] DateTimeOffset? fromUtc,
+        [FromQuery(Name = "to_utc")] DateTimeOffset? toUtc,
         CancellationToken cancellationToken)
     {
-        var result = await reportService.ListOrganizationListingsAsync(organizationId, cancellationToken);
+        var result = await reportService.GetRegionalSummaryAsync(category, fromUtc, toUtc, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    [HttpGet("regions/export.csv")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ExportRegionalSummaryCsv(
+        [FromQuery] string? category,
+        [FromQuery(Name = "from_utc")] DateTimeOffset? fromUtc,
+        [FromQuery(Name = "to_utc")] DateTimeOffset? toUtc,
+        CancellationToken cancellationToken)
+    {
+        var result = await reportService.ExportRegionalSummaryCsvAsync(category, fromUtc, toUtc, cancellationToken);
+        if (result.IsFailure)
+        {
+            return result.ToActionResult(this);
+        }
+
+        return File(result.Value!.Content, "text/csv; charset=utf-8", result.Value.FileName);
+    }
+
+    [HttpGet("organizations/{organizationId:guid}/listings")]
+    [ProducesResponseType(typeof(IReadOnlyList<ListingPerformanceReportRowDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListOrganizationListings(
+        Guid organizationId,
+        [FromQuery(Name = "region_id")] Guid? regionId,
+        [FromQuery(Name = "from_utc")] DateTimeOffset? fromUtc,
+        [FromQuery(Name = "to_utc")] DateTimeOffset? toUtc,
+        CancellationToken cancellationToken)
+    {
+        var result = await reportService.ListOrganizationListingPerformanceAsync(
+            organizationId,
+            regionId,
+            fromUtc,
+            toUtc,
+            cancellationToken);
         return result.ToActionResult(this);
     }
 

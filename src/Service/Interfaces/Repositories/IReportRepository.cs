@@ -49,4 +49,27 @@ public interface IReportRepository
     Task<IReadOnlyList<CatalogExportRowDto>> ListOrganizationListingsAsync(
         Guid organizationId,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ListingPerformanceReportRowDto>> ListOrganizationListingPerformanceAsync(
+        Guid organizationId,
+        Guid? regionId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<RegionalReportSummaryRowDto>> GetRegionalSummaryReportAsync(
+        StakeholderCategory? category,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default);
+
+    Task<ProviderOrganizationReportDto?> GetProviderOrganizationReportAsync(
+        Guid organizationId,
+        Guid? regionId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default);
 }

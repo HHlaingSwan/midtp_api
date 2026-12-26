@@ -22,6 +22,7 @@ public sealed class BookingService(
     INotificationRepository notificationRepository,
     IOrganizationAccessGuard accessGuard,
     IEmailSender emailSender,
+    IAuditService auditService,
     IUnitOfWork unitOfWork,
     IClock clock) : IBookingService
 {
@@ -139,6 +140,14 @@ public sealed class BookingService(
             $"Booking Request Received ({booking.BookingCode})",
             $"Your booking request {booking.BookingCode} for {terms.ListingNameEn} ({booking.StartDate:yyyy-MM-dd} to {booking.EndDate:yyyy-MM-dd}) has been submitted for provider review. It expires at {booking.ExpiresAt:u} if unreviewed.");
 
+        auditService.Record(
+            travelerUserId,
+            "booking.created",
+            "Booking",
+            booking.Id.ToString("D"),
+            details: new { booking.BookingCode, ServiceKind = booking.ServiceKind.ToString(), booking.TotalAmount, booking.Currency },
+            actorEmail: traveler.Email);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<TravelerBookingDto>.Success(ToTravelerDto(booking, now));
@@ -212,6 +221,7 @@ public sealed class BookingService(
 
         booking.Status = BookingStatus.Withdrawn;
         bookingRepository.Update(booking);
+        auditService.Record(travelerUserId, "booking.withdrawn", "Booking", booking.Id.ToString("D"), details: new { booking.BookingCode });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<TravelerBookingDto>.Success(ToTravelerDto(booking, now));
@@ -339,6 +349,7 @@ public sealed class BookingService(
         booking.ClaimedByUserId = actorUserId;
         booking.ClaimedAt = now;
         bookingRepository.Update(booking);
+        auditService.Record(actorUserId, "booking.claimed", "Booking", booking.Id.ToString("D"), details: new { booking.BookingCode });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<ProviderBookingDto>.Success(ToProviderDto(booking, now));
@@ -421,6 +432,7 @@ public sealed class BookingService(
             CreatedAt = now
         });
 
+        auditService.Record(actorUserId, "booking.released", "Booking", booking.Id.ToString("D"), details: new { booking.BookingCode, booking.DecisionReason });
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<ProviderBookingDto>.Success(ToProviderDto(booking, now));
     }
@@ -502,6 +514,13 @@ public sealed class BookingService(
             isConfirmed
                 ? $"Good news! Your booking {booking.BookingCode} has been confirmed."
                 : $"Your booking request {booking.BookingCode} could not be accommodated. {booking.DecisionReason}");
+
+        auditService.Record(
+            actorUserId,
+            isConfirmed ? "booking.confirmed" : "booking.declined",
+            "Booking",
+            booking.Id.ToString("D"),
+            details: new { booking.BookingCode, booking.DecisionReason });
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

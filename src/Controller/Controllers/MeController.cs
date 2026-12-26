@@ -34,7 +34,7 @@ public sealed class MeController(
         CancellationToken cancellationToken)
     {
         var result = await meService.UpdateProfileAsync(currentUser.UserId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Your profile has been updated successfully.");
     }
 
     [HttpPut("password")]
@@ -51,6 +51,6 @@ public sealed class MeController(
             request,
             cancellationToken);
 
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Your password has been updated successfully.");
     }
 }

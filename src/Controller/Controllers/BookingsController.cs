@@ -1,11 +1,13 @@
 using Idtp.Controller.Extensions;
 using Idtp.Controller.Filters;
+using Idtp.Controller.Options;
 using Idtp.Service.Common.Interfaces;
 using Idtp.Service.Common.Models;
 using Idtp.Service.Dtos.Bookings;
 using Idtp.Service.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Idtp.Controller.Controllers;
 
@@ -19,6 +21,7 @@ public sealed class BookingsController(
 {
     [HttpPost("preview")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.PublicWrite)]
     [ProducesResponseType(typeof(BookingPreviewResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -32,6 +35,7 @@ public sealed class BookingsController(
 
     [HttpPost]
     [Idempotent(Required = true)]
+    [EnableRateLimiting(RateLimitPolicies.PublicWrite)]
     [ProducesResponseType(typeof(TravelerBookingDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -41,7 +45,7 @@ public sealed class BookingsController(
         CancellationToken cancellationToken)
     {
         var result = await bookingService.CreateBookingAsync(currentUser.UserId, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/bookings/me/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/bookings/me/{created.Id}", "Booking request submitted successfully. The provider has 48 hours to respond.");
     }
 
     [HttpGet("me")]
@@ -76,6 +80,6 @@ public sealed class BookingsController(
     public async Task<IActionResult> WithdrawMyBooking(Guid bookingId, CancellationToken cancellationToken)
     {
         var result = await bookingService.WithdrawMyBookingAsync(currentUser.UserId, bookingId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Booking request withdrawn successfully.");
     }
 }

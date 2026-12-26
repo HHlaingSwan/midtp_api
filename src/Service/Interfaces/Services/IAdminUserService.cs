@@ -35,5 +35,11 @@ public interface IAdminUserService
         UpdateUserPermissionsRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<Result<AdminUserDetailDto>> UpdateUserRolesAsync(
+        ICurrentUser actor,
+        Guid targetUserId,
+        UpdateUserRolesRequest request,
+        CancellationToken cancellationToken = default);
+
     IReadOnlyList<PermissionDefinitionDto> GetAvailablePermissions();
 }

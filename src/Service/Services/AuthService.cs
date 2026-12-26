@@ -16,6 +16,9 @@ public sealed class AuthService(
     ISessionRepository sessionRepository,
     IPasswordHasher passwordHasher,
     IGoogleTokenVerifier googleTokenVerifier,
+    IEmailSender emailSender,
+    IAuditService auditService,
+    ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     IClock clock) : IAuthService
 {
@@ -60,6 +63,15 @@ public sealed class AuthService(
             }
 
             userRepository.Update(user);
+            auditService.Record(
+                user.Id,
+                "auth.login",
+                "User",
+                user.Id.ToString("D"),
+                outcome: "Failed",
+                details: new { user.FailedLoginCount, Locked = user.LockedUntil.HasValue },
+                actorEmail: user.Email,
+                ipAddress: ipAddress);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
             return Result<AuthSessionResponse>.Failure(
@@ -77,6 +89,14 @@ public sealed class AuthService(
 
         var memberships = await organizationRepository.ListActiveMembershipsForUserAsync(user.Id, cancellationToken);
         var sessionResponse = CreateSessionForUser(user, memberships, now, ipAddress, userAgent);
+        auditService.Record(
+            user.Id,
+            "auth.login",
+            "User",
+            user.Id.ToString("D"),
+            details: new { Audience = user.Audience.ToString() },
+            actorEmail: user.Email,
+            ipAddress: ipAddress);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<AuthSessionResponse>.Success(sessionResponse);
@@ -147,6 +167,13 @@ public sealed class AuthService(
 
         var memberships = await organizationRepository.ListActiveMembershipsForUserAsync(user.Id, cancellationToken);
         var sessionResponse = CreateSessionForUser(user, memberships, now, ipAddress, userAgent);
+        auditService.Record(
+            user.Id,
+            "auth.google_login",
+            "User",
+            user.Id.ToString("D"),
+            actorEmail: user.Email,
+            ipAddress: ipAddress);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<AuthSessionResponse>.Success(sessionResponse);
@@ -181,13 +208,13 @@ public sealed class AuthService(
             phone = normalizedPhone;
         }
 
-        var locale = "en";
+        var locale = LocaleCode.Default.Value;
         if (!string.IsNullOrWhiteSpace(request.Locale))
         {
             if (!LocaleCode.TryParse(request.Locale, out var parsedLocale))
             {
                 return Result<AuthMessageResponse>.Failure(
-                    AppError.Validation("invalid_locale", "Locale must be 'en' or 'my'."));
+                    AppError.Validation("invalid_locale", LocaleCode.ValidationMessage));
             }
             locale = parsedLocale.Value;
         }
@@ -223,6 +250,16 @@ public sealed class AuthService(
         };
 
         userRepository.Add(user);
+        emailSender.Enqueue(
+            email,
+            "Verify your MIDTP account",
+            $"Welcome to MIDTP! Your email verification code/token is: {verificationToken} (valid for 30 minutes).");
+        auditService.Record(
+            user.Id,
+            "auth.register",
+            "User",
+            user.Id.ToString("D"),
+            actorEmail: user.Email);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<AuthMessageResponse>.Success(
@@ -269,6 +306,12 @@ public sealed class AuthService(
         user.VerificationTokenHash = null;
         user.VerificationExpiresAt = null;
         userRepository.Update(user);
+        auditService.Record(
+            user.Id,
+            "auth.contact_verified",
+            "User",
+            user.Id.ToString("D"),
+            actorEmail: user.Email);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<AuthMessageResponse>.Success(
@@ -295,6 +338,13 @@ public sealed class AuthService(
             user.ResetTokenHash = TokenHelper.HashToken(resetToken);
             user.ResetExpiresAt = now.Add(TokenLifetime);
             userRepository.Update(user);
+            if (!string.IsNullOrWhiteSpace(user.Email))
+            {
+                emailSender.Enqueue(
+                    user.Email,
+                    "MIDTP Password Reset Code",
+                    $"Your MIDTP password reset token is: {resetToken} (valid for 30 minutes).");
+            }
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
@@ -340,6 +390,13 @@ public sealed class AuthService(
         userRepository.Update(user);
 
         await sessionRepository.RevokeAllForUserAsync(user.Id, now, cancellationToken: cancellationToken);
+        auditService.Record(
+            user.Id,
+            "auth.password_changed",
+            "User",
+            user.Id.ToString("D"),
+            details: new { Method = "ResetToken" },
+            actorEmail: user.Email);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<AuthMessageResponse>.Success(
@@ -386,6 +443,11 @@ public sealed class AuthService(
         {
             var hash = TokenHelper.HashToken(rawToken);
             await sessionRepository.RevokeByTokenHashAsync(hash, clock.UtcNow, cancellationToken);
+            if (currentUser.IsAuthenticated)
+            {
+                auditService.Record(currentUser.UserId, "auth.logout", "User", currentUser.UserId.ToString("D"));
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
         }
 
         return Result.Success();

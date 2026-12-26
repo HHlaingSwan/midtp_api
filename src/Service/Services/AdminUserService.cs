@@ -13,6 +13,7 @@ namespace Idtp.Service.Services;
 
 public sealed class AdminUserService(
     IUserRepository userRepository,
+    IRoleRepository roleRepository,
     ISessionRepository sessionRepository,
     IPasswordHasher passwordHasher,
     IAuditService auditService,
@@ -104,13 +105,13 @@ public sealed class AdminUserService(
             phone = normalizedPhone;
         }
 
-        var locale = "en";
+        var locale = LocaleCode.Default.Value;
         if (!string.IsNullOrWhiteSpace(request.Locale))
         {
             if (!LocaleCode.TryParse(request.Locale, out var parsedLocale))
             {
                 return Result<AdminUserDetailDto>.Failure(
-                    AppError.Validation("invalid_locale", "Locale must be 'en' or 'my'."));
+                    AppError.Validation("invalid_locale", LocaleCode.ValidationMessage));
             }
             locale = parsedLocale.Value;
         }
@@ -119,6 +120,13 @@ public sealed class AdminUserService(
         if (permissionsResult.IsFailure)
         {
             return Result<AdminUserDetailDto>.Failure(permissionsResult.Error!.Value);
+        }
+
+        var roleIds = (request.RoleIds ?? []).Distinct().ToArray();
+        var rolesCheck = await ValidateRoleAssignmentDelegationAsync(actor, roleIds, cancellationToken);
+        if (rolesCheck.IsFailure)
+        {
+            return Result<AdminUserDetailDto>.Failure(rolesCheck.Error!.Value);
         }
 
         if (await userRepository.EmailExistsAsync(email, cancellationToken: cancellationToken))
@@ -150,10 +158,21 @@ public sealed class AdminUserService(
         };
 
         userRepository.Add(user);
-        auditService.Record(actor.UserId, "user.staff_created", "User", user.Id.ToString("D"), details: new { user.Email, user.Permissions });
+        foreach (var roleId in roleIds)
+        {
+            user.UserRoles.Add(new UserRole
+            {
+                UserId = user.Id,
+                RoleId = roleId,
+                AssignedByUserId = actor.UserId,
+                CreatedAt = clock.UtcNow
+            });
+        }
+        auditService.Record(actor.UserId, "user.staff_created", "User", user.Id.ToString("D"), details: new { user.Email, RoleIds = roleIds, user.Permissions });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<AdminUserDetailDto>.Success(user.ToAdminDetailDto());
+        var reloaded = await userRepository.GetByIdAsync(user.Id, cancellationToken);
+        return Result<AdminUserDetailDto>.Success((reloaded ?? user).ToAdminDetailDto());
     }
 
     public async Task<Result<AdminUserDetailDto>> UpdateUserStatusAsync(
@@ -277,6 +296,119 @@ public sealed class AdminUserService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<AdminUserDetailDto>.Success(user.ToAdminDetailDto());
+    }
+
+    public async Task<Result<AdminUserDetailDto>> UpdateUserRolesAsync(
+        ICurrentUser actor,
+        Guid targetUserId,
+        UpdateUserRolesRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (actor.UserId == targetUserId)
+        {
+            return Result<AdminUserDetailDto>.Failure(
+                AppError.Forbidden("self_role_change_forbidden", "You cannot modify your own platform roles."));
+        }
+
+        var user = await userRepository.GetByIdAsync(targetUserId, cancellationToken);
+        if (user is null)
+        {
+            return Result<AdminUserDetailDto>.Failure(
+                AppError.NotFound("user_not_found", "Target user was not found."));
+        }
+
+        if (ConcurrencyGuard.Check(user, request.ExpectedVersion) is { } conflict)
+        {
+            return Result<AdminUserDetailDto>.Failure(conflict);
+        }
+
+        if (user.IsSuperAdmin)
+        {
+            return Result<AdminUserDetailDto>.Failure(
+                AppError.Forbidden("superadmin_protected", "Superadmin roles cannot be modified."));
+        }
+
+        var distinctRoleIds = (request.RoleIds ?? []).Distinct().ToArray();
+        if (user.Audience != UserAudience.InternalStaff && distinctRoleIds.Length > 0)
+        {
+            return Result<AdminUserDetailDto>.Failure(
+                AppError.Validation("audience_not_staff", "Platform roles can only be assigned to InternalStaff accounts."));
+        }
+
+        var rolesCheck = await ValidateRoleAssignmentDelegationAsync(actor, distinctRoleIds, cancellationToken);
+        if (rolesCheck.IsFailure)
+        {
+            return Result<AdminUserDetailDto>.Failure(rolesCheck.Error!.Value);
+        }
+
+        if (request.DirectPermissions is not null)
+        {
+            var directCheck = ValidateAndCheckDelegation(actor, request.DirectPermissions);
+            if (directCheck.IsFailure)
+            {
+                return Result<AdminUserDetailDto>.Failure(directCheck.Error!.Value);
+            }
+            user.Permissions = directCheck.Value!;
+            userRepository.Update(user);
+        }
+
+        await roleRepository.ReplaceUserRolesAsync(
+            user.Id,
+            distinctRoleIds,
+            actor.UserId,
+            clock.UtcNow,
+            cancellationToken);
+
+        auditService.Record(
+            actor.UserId,
+            "user.roles_updated",
+            "User",
+            user.Id.ToString("D"),
+            details: new { RoleIds = distinctRoleIds, DirectPermissions = user.Permissions });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var refreshed = await userRepository.GetByIdAsync(user.Id, cancellationToken);
+        return Result<AdminUserDetailDto>.Success((refreshed ?? user).ToAdminDetailDto());
+    }
+
+    private async Task<Result> ValidateRoleAssignmentDelegationAsync(
+        ICurrentUser actor,
+        IReadOnlyList<Guid> roleIds,
+        CancellationToken cancellationToken)
+    {
+        if (roleIds.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        var roles = await roleRepository.GetByIdsAsync(roleIds, cancellationToken);
+        if (roles.Count != roleIds.Count)
+        {
+            return Result.Failure(
+                AppError.Validation("invalid_role_id", "One or more selected roles were not found."));
+        }
+
+        if (!actor.IsSuperAdmin)
+        {
+            foreach (var role in roles)
+            {
+                foreach (var rp in role.RolePermissions)
+                {
+                    if (!actor.HasPermission(rp.PermissionCode))
+                    {
+                        return Result.Failure(
+                            AppError.Forbidden(
+                                "role_delegation_denied",
+                                $"You cannot assign role '{role.NameEn}' because it grants permission '{rp.PermissionCode}' that you do not hold."));
+                    }
+                }
+            }
+        }
+
+        return Result.Success();
     }
 
     public IReadOnlyList<PermissionDefinitionDto> GetAvailablePermissions() =>

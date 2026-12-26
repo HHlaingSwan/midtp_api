@@ -47,7 +47,7 @@ public sealed class ProviderOrganizationsController(
             request,
             cancellationToken);
 
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Organization profile saved successfully.");
     }
 
     [HttpPut("{id:guid}/credentials")]
@@ -64,7 +64,7 @@ public sealed class ProviderOrganizationsController(
             request,
             cancellationToken);
 
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Business licenses and credentials saved successfully.");
     }
 
     [HttpGet("{id:guid}/members")]
@@ -92,7 +92,7 @@ public sealed class ProviderOrganizationsController(
             request,
             cancellationToken);
 
-        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{id}/members/{created.Member.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{id}/members/{created.Member.Id}", "Staff invitation sent successfully.");
     }
 
     [HttpPatch("{id:guid}/members/{memberId:guid}")]
@@ -113,7 +113,7 @@ public sealed class ProviderOrganizationsController(
             request,
             cancellationToken);
 
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Team member access updated successfully.");
     }
 
     [HttpGet("invitations/me")]
@@ -131,6 +131,6 @@ public sealed class ProviderOrganizationsController(
     public async Task<IActionResult> AcceptInvitation(string token, CancellationToken cancellationToken)
     {
         var result = await providerOrganizationService.AcceptInvitationAsync(currentUser.UserId, token, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Invitation accepted. You now have access to this organization.");
     }
 }

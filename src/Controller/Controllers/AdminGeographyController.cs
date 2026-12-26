@@ -58,7 +58,7 @@ public sealed class AdminGeographyController(IAdminGeographyService adminGeograp
         CancellationToken cancellationToken)
     {
         var result = await adminGeographyService.CreateRegionAsync(request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/admin/geography/regions/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/admin/geography/regions/{created.Id}", "Geographic area created successfully.");
     }
 
     [HttpPut("regions/{id:guid}")]
@@ -72,6 +72,6 @@ public sealed class AdminGeographyController(IAdminGeographyService adminGeograp
         CancellationToken cancellationToken)
     {
         var result = await adminGeographyService.UpdateRegionAsync(id, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Geographic area updated successfully.");
     }
 }

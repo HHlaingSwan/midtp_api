@@ -7,6 +7,9 @@ public interface ICurrentUser
     bool IsAuthenticated { get; }
     Guid UserId { get; }
     Guid SessionId { get; }
+    string? Email { get; }
+    string? IpAddress { get; }
+    string? TraceId { get; }
     UserAudience Audience { get; }
     bool IsSuperAdmin { get; }
     IReadOnlySet<string> Permissions { get; }

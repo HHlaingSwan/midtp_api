@@ -63,7 +63,7 @@ public sealed class ProviderBookingsController(
         CancellationToken cancellationToken)
     {
         var result = await bookingService.ClaimBookingAsync(currentUser.UserId, organizationId, bookingId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Booking request claimed for review.");
     }
 
     [HttpPost("{bookingId:guid}/confirm")]
@@ -76,7 +76,7 @@ public sealed class ProviderBookingsController(
         CancellationToken cancellationToken)
     {
         var result = await bookingService.ConfirmBookingAsync(currentUser.UserId, organizationId, bookingId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Booking request confirmed successfully.");
     }
 
     [HttpPost("{bookingId:guid}/decline")]
@@ -89,7 +89,7 @@ public sealed class ProviderBookingsController(
         CancellationToken cancellationToken)
     {
         var result = await bookingService.DeclineBookingAsync(currentUser.UserId, organizationId, bookingId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Booking request declined.");
     }
 
     [HttpPost("{bookingId:guid}/release")]
@@ -102,6 +102,6 @@ public sealed class ProviderBookingsController(
         CancellationToken cancellationToken)
     {
         var result = await bookingService.ReleaseConfirmedBookingAsync(currentUser.UserId, organizationId, bookingId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Confirmed booking released.");
     }
 }

@@ -41,7 +41,7 @@ public sealed class AdminCatalogController(
         CancellationToken cancellationToken)
     {
         var result = await adminCatalogService.ReviewListingAsync(listingKind, listingId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Catalog review decision recorded successfully.");
     }
 
     [HttpPut("featured/{listingKind}/{listingId:guid}")]
@@ -57,7 +57,11 @@ public sealed class AdminCatalogController(
         CancellationToken cancellationToken)
     {
         var result = await adminCatalogService.SetFeaturedAsync(listingKind, listingId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(
+            this,
+            request.IsFeatured
+                ? "Listing added to featured curation."
+                : "Listing removed from featured curation.");
     }
 
     [HttpGet("regional-tips")]
@@ -100,7 +104,7 @@ public sealed class AdminCatalogController(
         CancellationToken cancellationToken)
     {
         var result = await adminCatalogService.CreateRegionalTipAsync(currentUser.UserId, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/admin/catalog/regional-tips/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/admin/catalog/regional-tips/{created.Id}", "Regional travel tip created successfully.");
     }
 
     [HttpPut("regional-tips/{id:guid}")]
@@ -112,6 +116,6 @@ public sealed class AdminCatalogController(
         CancellationToken cancellationToken)
     {
         var result = await adminCatalogService.UpdateRegionalTipAsync(id, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Regional travel tip updated successfully.");
     }
 }

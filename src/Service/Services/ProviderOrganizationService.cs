@@ -13,6 +13,8 @@ public sealed class ProviderOrganizationService(
     IOrganizationRepository organizationRepository,
     IUserRepository userRepository,
     IOrganizationAccessGuard accessGuard,
+    IEmailSender emailSender,
+    IAuditService auditService,
     IUnitOfWork unitOfWork,
     IClock clock) : IProviderOrganizationService
 {
@@ -86,6 +88,7 @@ public sealed class ProviderOrganizationService(
         }
 
         organizationRepository.Update(org);
+        auditService.Record(userId, "organization.updated", "Organization", org.Id.ToString("D"));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<OrganizationDto>.Success(org.ToDto());
@@ -119,6 +122,7 @@ public sealed class ProviderOrganizationService(
         org.CredentialsJson = OrganizationMappings.SerializeJson(request.Credentials);
 
         organizationRepository.Update(org);
+        auditService.Record(userId, "organization.credentials_updated", "Organization", org.Id.ToString("D"), details: new { Count = request.Credentials.Count });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<OrganizationDto>.Success(org.ToDto());
@@ -212,6 +216,12 @@ public sealed class ProviderOrganizationService(
         };
 
         organizationRepository.AddMember(member);
+        var org = access.Value!.Organization;
+        emailSender.Enqueue(
+            email,
+            $"Invitation to join {org.LegalNameEn} on MIDTP",
+            $"You have been invited as {role} to {org.LegalNameEn}. Use invitation token: {rawToken}");
+        auditService.Record(userId, "organization.member_invited", "Organization", organizationId.ToString("D"), details: new { Email = email, Role = role.ToString() });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<InviteMemberResponse>.Success(new InviteMemberResponse(member.ToDto(), rawToken));
@@ -295,6 +305,7 @@ public sealed class ProviderOrganizationService(
         }
 
         organizationRepository.UpdateMember(target);
+        auditService.Record(userId, "organization.member_updated", "Organization", organizationId.ToString("D"), details: new { MemberId = memberId, Role = target.Role.ToString(), Status = target.Status.ToString() });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<OrganizationMemberDto>.Success(target.ToDto());
@@ -382,6 +393,7 @@ public sealed class ProviderOrganizationService(
             userRepository.Update(user);
         }
 
+        auditService.Record(user.Id, "organization.invitation_accepted", "Organization", invite.OrganizationId.ToString("D"), actorEmail: user.Email);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result<OrganizationMemberDto>.Success(invite.ToDto());
     }

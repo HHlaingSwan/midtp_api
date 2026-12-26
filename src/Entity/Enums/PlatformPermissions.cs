@@ -1,8 +1,15 @@
 namespace Idtp.Entity.Enums;
 
+public static class PermissionScopes
+{
+    public const string Platform = "Platform";
+    public const string Organization = "Organization";
+}
+
 public static class PlatformPermissions
 {
     public const string UsersManage = "users.manage";
+    public const string RolesManage = "roles.manage";
     public const string OrganizationsManage = "organizations.manage";
     public const string GeographyManage = "geography.manage";
     public const string CatalogReview = "catalog.review";
@@ -12,13 +19,14 @@ public static class PlatformPermissions
 
     public static readonly IReadOnlyList<PermissionInfo> All =
     [
-        new(UsersManage, "Manage Users", "View, create, lock/unlock accounts, and assign staff permissions."),
-        new(OrganizationsManage, "Manage Organizations", "Create, verify, and manage business organizations."),
-        new(GeographyManage, "Manage Geography", "Manage countries, regions, townships, and nationalities."),
-        new(CatalogReview, "Review & Publish Catalog", "Review, approve, publish, and suspend listings and regional tips."),
-        new(FeaturedManage, "Manage Featured Listings", "Curate featured hotels, tour packages, and guides."),
-        new(ReportsView, "View & Export Reports", "View platform status reports and export operational CSVs."),
-        new(AuditView, "View & Export Audit Logs", "Inspect and export security and administrative audit logs.")
+        new(UsersManage, "Manage Users", "အကောင့်များ စီမံရန်", "View, create, lock/unlock accounts, and assign staff roles.", "ဝန်ထမ်းအကောင့်များ ဖန်တီးခြင်း၊ ပိတ်/ဖွင့်ခြင်းနှင့် တာဝန်သတ်မှတ်ခြင်း။"),
+        new(RolesManage, "Manage Roles & Permissions", "ရာထူးနှင့် ခွင့်ပြုချက် စီမံရန်", "Create, edit, and delete platform roles and permission assignments.", "ပလပ်ဖောင်း ရာထူးတာဝန်များနှင့် ခွင့်ပြုချက်များ သတ်မှတ်စီမံခြင်း။"),
+        new(OrganizationsManage, "Manage Organizations", "လုပ်ငန်းများ စီမံရန်", "Create, verify, and manage business organizations.", "ခရီးသွားလုပ်ငန်းများ ဖန်တီးခြင်း၊ စိစစ်အတည်ပြုခြင်းနှင့် စီမံခြင်း။"),
+        new(GeographyManage, "Manage Geography", "နယ်မြေများ စီမံရန်", "Manage countries, regions, townships, and nationalities.", "နိုင်ငံ၊ ပြည်နယ်/တိုင်းဒေသကြီးနှင့် မြို့နယ်များ စီမံခြင်း။"),
+        new(CatalogReview, "Review & Publish Catalog", "စာရင်းများ စိစစ်ထုတ်ပြန်ရန်", "Review, approve, publish, and suspend listings and regional tips.", "လုပ်ငန်းစာရင်းများ စိစစ်အတည်ပြုခြင်းနှင့် ထုတ်ပြန်ခြင်း။"),
+        new(FeaturedManage, "Manage Featured Listings", "အထူးဖော်ပြချက်များ ရွေးချယ်ရန်", "Curate featured listings across all 9 tourism categories.", "အထူးဖော်ပြမည့် လုပ်ငန်းစာရင်းများ ရွေးချယ်သတ်မှတ်ခြင်း။"),
+        new(ReportsView, "View & Export Reports", "အစီရင်ခံစာများ ကြည့်ရှုထုတ်ယူရန်", "View platform status reports and export operational CSV/Excel files.", "အစီရင်ခံစာများ ကြည့်ရှုခြင်းနှင့် CSV/Excel ထုတ်ယူခြင်း။"),
+        new(AuditView, "View & Export Audit Logs", "လုပ်ဆောင်မှုမှတ်တမ်း စစ်ဆေးရန်", "Inspect and export security and administrative audit logs.", "စနစ်လုံခြုံရေးနှင့် လုပ်ဆောင်မှုမှတ်တမ်းများ စစ်ဆေးထုတ်ယူခြင်း။")
     ];
 
     private static readonly HashSet<string> ValidCodes =
@@ -27,4 +35,9 @@ public static class PlatformPermissions
     public static bool IsValid(string code) => ValidCodes.Contains(code);
 }
 
-public sealed record PermissionInfo(string Code, string Name, string Description);
+public sealed record PermissionInfo(
+    string Code,
+    string Name,
+    string NameMy,
+    string Description,
+    string DescriptionMy);

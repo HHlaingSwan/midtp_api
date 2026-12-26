@@ -1,3 +1,5 @@
+using Idtp.Service.Dtos.AdminUsers;
+
 namespace Idtp.Service.Dtos.Me;
 
 public sealed record MyOrganizationMembershipDto(
@@ -18,6 +20,7 @@ public sealed record CurrentUserDto(
     string Audience,
     string Status,
     bool IsSuperAdmin,
+    IReadOnlyList<UserAssignedRoleDto> Roles,
     IReadOnlyList<string> Permissions,
     IReadOnlyList<MyOrganizationMembershipDto> Organizations,
     bool EmailVerified,

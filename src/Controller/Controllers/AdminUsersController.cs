@@ -1,6 +1,7 @@
 using Idtp.Controller.Authentication;
 using Idtp.Controller.Extensions;
 using Idtp.Controller.Filters;
+using Idtp.Controller.Models;
 using Idtp.Entity.Enums;
 using Idtp.Service.Common.Interfaces;
 using Idtp.Service.Common.Models;
@@ -59,7 +60,7 @@ public sealed class AdminUsersController(
         CancellationToken cancellationToken)
     {
         var result = await adminUserService.CreateStaffUserAsync(currentUser, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/admin/users/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/admin/users/{created.Id}", "Internal staff account created successfully.");
     }
 
     [HttpPatch("users/{id:guid}/status")]
@@ -73,7 +74,7 @@ public sealed class AdminUsersController(
         CancellationToken cancellationToken)
     {
         var result = await adminUserService.UpdateUserStatusAsync(currentUser, id, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "User account status updated successfully.");
     }
 
     [HttpPut("users/{id:guid}/permissions")]
@@ -87,11 +88,25 @@ public sealed class AdminUsersController(
         CancellationToken cancellationToken)
     {
         var result = await adminUserService.UpdateUserPermissionsAsync(currentUser, id, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "User permissions updated successfully.");
+    }
+
+    [HttpPut("users/{id:guid}/roles")]
+    [ProducesResponseType(typeof(AdminUserDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateUserRoles(
+        Guid id,
+        [FromBody] UpdateUserRolesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminUserService.UpdateUserRolesAsync(currentUser, id, request, cancellationToken);
+        return result.ToActionResult(this, "User roles and permissions updated successfully.");
     }
 
     [HttpGet("permissions")]
     [ProducesResponseType(typeof(IReadOnlyList<PermissionDefinitionDto>), StatusCodes.Status200OK)]
     public IActionResult GetAvailablePermissions() =>
-        Ok(adminUserService.GetAvailablePermissions());
+        Ok(ApiResponse.Ok(adminUserService.GetAvailablePermissions(), "Available permissions loaded."));
 }

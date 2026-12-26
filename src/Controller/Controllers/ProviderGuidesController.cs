@@ -45,7 +45,7 @@ public sealed class ProviderGuidesController(
         CancellationToken cancellationToken)
     {
         var result = await guideService.CreateGuideAsync(currentUser.UserId, organizationId, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{organizationId}/guides/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{organizationId}/guides/{created.Id}", "Tour guide profile created successfully.");
     }
 
     [HttpPut("{guideId:guid}")]
@@ -58,7 +58,7 @@ public sealed class ProviderGuidesController(
         CancellationToken cancellationToken)
     {
         var result = await guideService.UpdateGuideAsync(currentUser.UserId, organizationId, guideId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Tour guide profile updated successfully.");
     }
 
     [HttpPost("{guideId:guid}/submit")]
@@ -70,7 +70,7 @@ public sealed class ProviderGuidesController(
         CancellationToken cancellationToken)
     {
         var result = await guideService.SubmitGuideAsync(currentUser.UserId, organizationId, guideId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Tour guide profile submitted to the Ministry review queue.");
     }
 
     [HttpPost("{guideId:guid}/withdraw")]
@@ -82,6 +82,6 @@ public sealed class ProviderGuidesController(
         CancellationToken cancellationToken)
     {
         var result = await guideService.WithdrawGuideAsync(currentUser.UserId, organizationId, guideId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Tour guide profile returned to Draft.");
     }
 }

@@ -26,10 +26,12 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
             "true",
             StringComparison.Ordinal);
 
+        var allowedPermissions = requirement.Permission.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
         if (isSuperAdmin ||
             context.User.HasClaim(c =>
                 c.Type == AuthClaims.Permission &&
-                string.Equals(c.Value, requirement.Permission, StringComparison.Ordinal)))
+                allowedPermissions.Contains(c.Value, StringComparer.Ordinal)))
         {
             context.Succeed(requirement);
         }

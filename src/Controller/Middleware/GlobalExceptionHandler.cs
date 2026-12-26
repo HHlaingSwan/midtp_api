@@ -1,6 +1,7 @@
 using System.Diagnostics;
+using Idtp.Controller.Extensions;
+using Idtp.Controller.Models;
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Idtp.Controller.Middleware;
@@ -18,43 +19,44 @@ public sealed partial class GlobalExceptionHandler(
 
         var traceId = Activity.Current?.TraceId.ToHexString() ?? httpContext.TraceIdentifier;
 
-        if (exception is DbUpdateConcurrencyException)
+        if (exception is DbUpdateException dbException)
         {
-            LogConcurrencyConflict(logger, traceId, httpContext.Request.Method, httpContext.Request.Path, exception);
+            var (statusCode, friendlyMessage) = FriendlyMessageFormatter.FormatDatabaseException(dbException);
 
-            var conflictProblem = new ProblemDetails
+            if (exception is DbUpdateConcurrencyException)
             {
-                Status = StatusCodes.Status409Conflict,
-                Title = "Concurrency conflict",
-                Detail = "This record was modified by another request. Please refresh and try again.",
-                Instance = httpContext.Request.Path
-            };
-            conflictProblem.Extensions["error_code"] = "concurrency_conflict";
-            conflictProblem.Extensions["trace_id"] = traceId;
+                LogConcurrencyConflict(logger, traceId, httpContext.Request.Method, httpContext.Request.Path, exception);
+            }
+            else
+            {
+                LogDatabaseException(logger, traceId, httpContext.Request.Method, httpContext.Request.Path, exception);
+            }
 
-            httpContext.Response.StatusCode = StatusCodes.Status409Conflict;
-            httpContext.Response.ContentType = "application/problem+json";
+            httpContext.Response.StatusCode = statusCode;
+            httpContext.Response.ContentType = "application/json; charset=utf-8";
+            await httpContext.Response.WriteAsJsonAsync(ApiResponse.Fail(friendlyMessage), cancellationToken);
+            return true;
+        }
 
-            await httpContext.Response.WriteAsJsonAsync(conflictProblem, cancellationToken);
+        if (exception is TimeoutException)
+        {
+            LogUnhandledException(logger, traceId, httpContext.Request.Method, httpContext.Request.Path, exception);
+
+            httpContext.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            httpContext.Response.ContentType = "application/json; charset=utf-8";
+            await httpContext.Response.WriteAsJsonAsync(
+                ApiResponse.Fail("The server took too long to respond. Please try again in a moment."),
+                cancellationToken);
             return true;
         }
 
         LogUnhandledException(logger, traceId, httpContext.Request.Method, httpContext.Request.Path, exception);
 
-        var problem = new ProblemDetails
-        {
-            Status = StatusCodes.Status500InternalServerError,
-            Title = "Internal server error",
-            Detail = "An unexpected error occurred while processing the request.",
-            Instance = httpContext.Request.Path
-        };
-        problem.Extensions["error_code"] = "internal_error";
-        problem.Extensions["trace_id"] = traceId;
-
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        httpContext.Response.ContentType = "application/problem+json";
-
-        await httpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
+        httpContext.Response.ContentType = "application/json; charset=utf-8";
+        await httpContext.Response.WriteAsJsonAsync(
+            ApiResponse.Fail("Something went wrong on the server while processing your request. Please try again shortly."),
+            cancellationToken);
         return true;
     }
 
@@ -63,6 +65,17 @@ public sealed partial class GlobalExceptionHandler(
         Level = LogLevel.Warning,
         Message = "Optimistic concurrency conflict on {Method} {Path} (TraceId: {TraceId})")]
     private static partial void LogConcurrencyConflict(
+        ILogger logger,
+        string traceId,
+        string method,
+        string path,
+        Exception exception);
+
+    [LoggerMessage(
+        EventId = 4095,
+        Level = LogLevel.Warning,
+        Message = "Database constraint error on {Method} {Path} (TraceId: {TraceId})")]
+    private static partial void LogDatabaseException(
         ILogger logger,
         string traceId,
         string method,

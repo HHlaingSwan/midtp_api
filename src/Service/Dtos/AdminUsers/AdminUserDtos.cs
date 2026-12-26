@@ -8,6 +8,7 @@ public sealed record AdminUserSummaryDto(
     string Audience,
     string Status,
     bool IsSuperAdmin,
+    IReadOnlyList<UserAssignedRoleDto> Roles,
     IReadOnlyList<string> Permissions,
     string Locale,
     DateTimeOffset? LastLoginAt,
@@ -21,7 +22,9 @@ public sealed record AdminUserDetailDto(
     string Audience,
     string Status,
     bool IsSuperAdmin,
+    IReadOnlyList<UserAssignedRoleDto> Roles,
     IReadOnlyList<string> Permissions,
+    IReadOnlyList<string> DirectPermissions,
     bool EmailVerified,
     bool PhoneVerified,
     string Locale,
@@ -41,6 +44,7 @@ public sealed record CreateStaffUserRequest(
     string? DisplayName = null,
     string? Phone = null,
     string? Locale = null,
+    IReadOnlyList<Guid>? RoleIds = null,
     IReadOnlyList<string>? Permissions = null);
 
 public sealed record UpdateUserStatusRequest(

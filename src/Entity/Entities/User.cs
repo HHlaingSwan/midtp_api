@@ -38,12 +38,38 @@ public sealed class User : IAuditableEntity, IVersionedEntity
     public DateTimeOffset? UpdatedAt { get; set; }
 
     public ICollection<UserSession> Sessions { get; set; } = new List<UserSession>();
+    public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
 
     public bool IsLockedOut(DateTimeOffset now) =>
         Status == UserStatus.Disabled ||
         (Status == UserStatus.Locked && (LockedUntil is null || LockedUntil > now)) ||
         (LockedUntil is not null && LockedUntil > now);
 
+    public string[] GetEffectivePermissions()
+    {
+        if (IsSuperAdmin)
+        {
+            return PlatformPermissions.All.Select(p => p.Code).ToArray();
+        }
+
+        var set = new HashSet<string>(Permissions ?? [], StringComparer.Ordinal);
+        foreach (var ur in UserRoles)
+        {
+            if (ur.Role is { IsActive: true })
+            {
+                foreach (var rp in ur.Role.RolePermissions)
+                {
+                    if (!string.IsNullOrWhiteSpace(rp.PermissionCode))
+                    {
+                        set.Add(rp.PermissionCode);
+                    }
+                }
+            }
+        }
+
+        return set.OrderBy(p => p, StringComparer.Ordinal).ToArray();
+    }
+
     public bool HasPermission(string permission) =>
-        IsSuperAdmin || Array.Exists(Permissions, p => string.Equals(p, permission, StringComparison.Ordinal));
+        IsSuperAdmin || GetEffectivePermissions().Contains(permission, StringComparer.Ordinal);
 }

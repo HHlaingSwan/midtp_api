@@ -12,6 +12,8 @@ namespace Idtp.Service.Services;
 public sealed class ProviderGuideService(
     IGuideRepository guideRepository,
     IOrganizationAccessGuard accessGuard,
+    IAuditService auditService,
+    ICacheService cacheService,
     IUnitOfWork unitOfWork,
     IClock clock) : IProviderGuideService
 {
@@ -148,6 +150,10 @@ public sealed class ProviderGuideService(
 
         guideRepository.Update(guide);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (guide.Status == ListingStatus.Published)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result<GuideProfileDto>.Success(guide.ToDto());
     }
@@ -184,6 +190,7 @@ public sealed class ProviderGuideService(
         }
 
         guideRepository.Update(guide);
+        auditService.Record(userId, "catalog.submitted", "TourGuide", guide.Id.ToString("D"), details: new { guide.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<GuideProfileDto>.Success(guide.ToDto());
@@ -213,6 +220,7 @@ public sealed class ProviderGuideService(
             return Result<GuideProfileDto>.Failure(AppError.NotFound("guide_not_found", "Guide profile was not found."));
         }
 
+        var wasPublished = guide.Status == ListingStatus.Published;
         var transition = CatalogWorkflow.WithdrawSubmission(guide);
         if (transition.IsFailure)
         {
@@ -220,7 +228,12 @@ public sealed class ProviderGuideService(
         }
 
         guideRepository.Update(guide);
+        auditService.Record(userId, "catalog.withdrawn", "TourGuide", guide.Id.ToString("D"), details: new { guide.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (wasPublished)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result<GuideProfileDto>.Success(guide.ToDto());
     }
@@ -230,6 +243,11 @@ public sealed class ProviderGuideService(
         if (string.IsNullOrWhiteSpace(request.NameEn) || string.IsNullOrWhiteSpace(request.NameMy))
         {
             return Result.Failure(AppError.Validation("missing_names", "Both name_en and name_my are required."));
+        }
+
+        if (!request.RegionId.HasValue || request.RegionId.Value == Guid.Empty)
+        {
+            return Result.Failure(AppError.Validation("region_required", "State / Region (region_id) is required."));
         }
 
         if (request.DailyRate < 0m || (request.HalfDayRate.HasValue && request.HalfDayRate.Value < 0m))

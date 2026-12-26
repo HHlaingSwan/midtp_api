@@ -40,7 +40,7 @@ public sealed class NotificationsController(
     public async Task<IActionResult> MarkRead(Guid id, CancellationToken cancellationToken)
     {
         var result = await notificationService.MarkReadAsync(currentUser.UserId, id, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Notification marked as read.");
     }
 
     [HttpPost("read-all")]
@@ -48,6 +48,6 @@ public sealed class NotificationsController(
     public async Task<IActionResult> MarkAllRead(CancellationToken cancellationToken)
     {
         var result = await notificationService.MarkAllReadAsync(currentUser.UserId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "All notifications marked as read.");
     }
 }

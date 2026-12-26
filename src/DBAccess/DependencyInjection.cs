@@ -1,3 +1,4 @@
+using Idtp.DBAccess.Caching;
 using Idtp.DBAccess.Context;
 using Idtp.DBAccess.Email;
 using Idtp.DBAccess.Repositories;
@@ -24,6 +25,7 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(configuration);
 
         var connectionString = configuration.GetConnectionString("DefaultConnection");
+        var redisConnection = configuration.GetConnectionString("Redis");
 
         services.Configure<GoogleAuthOptions>(configuration.GetSection(GoogleAuthOptions.SectionName));
         services.Configure<BootstrapAdminOptions>(configuration.GetSection(BootstrapAdminOptions.SectionName));
@@ -37,6 +39,20 @@ public static class DependencyInjection
         services.AddScoped<IEmailSender, OutboxEmailSender>();
         services.AddMemoryCache();
 
+        if (!string.IsNullOrWhiteSpace(redisConnection))
+        {
+            var safeConfig = redisConnection.Contains("abortConnect=", StringComparison.OrdinalIgnoreCase)
+                ? redisConnection
+                : $"{redisConnection},abortConnect=false,connectTimeout=2000,syncTimeout=1500";
+            services.AddStackExchangeRedisCache(options => options.Configuration = safeConfig);
+        }
+        else
+        {
+            services.AddDistributedMemoryCache();
+        }
+
+        services.AddSingleton<ICacheService, RedisCacheService>();
+
         services.AddHttpClient<IGoogleTokenVerifier, GoogleTokenVerifier>(client =>
             client.Timeout = TimeSpan.FromSeconds(10));
 
@@ -49,6 +65,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddScoped<IRegionRepository, RegionRepository>();
         services.AddScoped<INationalityRepository, NationalityRepository>();
@@ -57,7 +74,12 @@ public static class DependencyInjection
         services.AddScoped<IHotelRepository, HotelRepository>();
         services.AddScoped<ITourRepository, TourRepository>();
         services.AddScoped<IGuideRepository, GuideRepository>();
-        services.AddScoped<ISpecialtyCatalogRepository, SpecialtyCatalogRepository>();
+        services.AddScoped<IDiningRepository, DiningRepository>();
+        services.AddScoped<IWellnessRepository, WellnessRepository>();
+        services.AddScoped<INightlifeRepository, NightlifeRepository>();
+        services.AddScoped<IGroundTransportRepository, GroundTransportRepository>();
+        services.AddScoped<IRetailRepository, RetailRepository>();
+        services.AddScoped<IEventOrganizerRepository, EventOrganizerRepository>();
         services.AddScoped<IRegionalTipRepository, RegionalTipRepository>();
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IEnquiryRepository, EnquiryRepository>();

@@ -7,15 +7,25 @@ namespace Idtp.Service.Dtos;
 
 public static class UserMappings
 {
+    private static UserAssignedRoleDto[] MapAssignedRoles(User user) =>
+        user.UserRoles
+            .Where(ur => ur.Role is { IsActive: true })
+            .Select(ur => new UserAssignedRoleDto(
+                ur.Role!.Id,
+                ur.Role.Code,
+                ur.Role.NameEn,
+                ur.Role.NameMy))
+            .OrderBy(r => r.NameEn, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
     public static CurrentUserDto ToCurrentUserDto(
         this User user,
         IReadOnlyList<OrganizationMember>? memberships = null)
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        var effectivePermissions = user.IsSuperAdmin
-            ? PlatformPermissions.All.Select(p => p.Code).ToArray()
-            : user.Permissions;
+        var effectivePermissions = user.GetEffectivePermissions();
+        var roles = MapAssignedRoles(user);
 
         var orgDtos = memberships?
             .Where(m => m.Organization is not null)
@@ -46,6 +56,7 @@ public static class UserMappings
             Audience: user.Audience.ToString(),
             Status: user.Status.ToString(),
             IsSuperAdmin: user.IsSuperAdmin,
+            Roles: roles,
             Permissions: effectivePermissions,
             Organizations: orgDtos,
             EmailVerified: user.EmailVerified,
@@ -70,7 +81,8 @@ public static class UserMappings
             Audience: user.Audience.ToString(),
             Status: user.Status.ToString(),
             IsSuperAdmin: user.IsSuperAdmin,
-            Permissions: user.Permissions,
+            Roles: MapAssignedRoles(user),
+            Permissions: user.GetEffectivePermissions(),
             Locale: user.Locale,
             LastLoginAt: user.LastLoginAt,
             CreatedAt: user.CreatedAt);
@@ -88,7 +100,9 @@ public static class UserMappings
             Audience: user.Audience.ToString(),
             Status: user.Status.ToString(),
             IsSuperAdmin: user.IsSuperAdmin,
-            Permissions: user.Permissions,
+            Roles: MapAssignedRoles(user),
+            Permissions: user.GetEffectivePermissions(),
+            DirectPermissions: user.Permissions,
             EmailVerified: user.EmailVerified,
             PhoneVerified: user.PhoneVerified,
             Locale: user.Locale,

@@ -12,6 +12,8 @@ namespace Idtp.Service.Services;
 public sealed class ProviderTourService(
     ITourRepository tourRepository,
     IOrganizationAccessGuard accessGuard,
+    IAuditService auditService,
+    ICacheService cacheService,
     IUnitOfWork unitOfWork,
     IClock clock) : IProviderTourService
 {
@@ -63,6 +65,12 @@ public sealed class ProviderTourService(
                 AppError.Validation("missing_names", "Both name_en and name_my are required."));
         }
 
+        if (!request.RegionId.HasValue || request.RegionId.Value == Guid.Empty)
+        {
+            return Result<TourOperatorProfileDto>.Failure(
+                AppError.Validation("region_required", "State / Region (region_id) is required."));
+        }
+
         var profile = await tourRepository.GetOperatorProfileByOrganizationAsync(organizationId, cancellationToken);
         var isNew = profile is null;
 
@@ -111,6 +119,10 @@ public sealed class ProviderTourService(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (!isNew && profile.Status == ListingStatus.Published)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
         return Result<TourOperatorProfileDto>.Success(profile.ToDto());
     }
 
@@ -146,6 +158,7 @@ public sealed class ProviderTourService(
         }
 
         tourRepository.UpdateOperatorProfile(profile);
+        auditService.Record(userId, "catalog.submitted", "TourOperator", profile.Id.ToString("D"), details: new { profile.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<TourOperatorProfileDto>.Success(profile.ToDto());
@@ -287,6 +300,10 @@ public sealed class ProviderTourService(
 
         tourRepository.UpdatePackage(pkg);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (pkg.Status == ListingStatus.Published)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result<TourPackageDto>.Success(pkg.ToDto());
     }
@@ -323,6 +340,7 @@ public sealed class ProviderTourService(
         }
 
         tourRepository.UpdatePackage(pkg);
+        auditService.Record(userId, "catalog.submitted", "TourPackage", pkg.Id.ToString("D"), details: new { pkg.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<TourPackageDto>.Success(pkg.ToDto());
@@ -352,6 +370,7 @@ public sealed class ProviderTourService(
             return Result<TourPackageDto>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."));
         }
 
+        var wasPublished = pkg.Status == ListingStatus.Published;
         var transition = CatalogWorkflow.WithdrawSubmission(pkg);
         if (transition.IsFailure)
         {
@@ -359,7 +378,12 @@ public sealed class ProviderTourService(
         }
 
         tourRepository.UpdatePackage(pkg);
+        auditService.Record(userId, "catalog.withdrawn", "TourPackage", pkg.Id.ToString("D"), details: new { pkg.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (wasPublished)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result<TourPackageDto>.Success(pkg.ToDto());
     }
@@ -371,6 +395,11 @@ public sealed class ProviderTourService(
         if (string.IsNullOrWhiteSpace(request.NameEn) || string.IsNullOrWhiteSpace(request.NameMy))
         {
             return Result.Failure(AppError.Validation("missing_names", "Both name_en and name_my are required."));
+        }
+
+        if (!request.RegionId.HasValue || request.RegionId.Value == Guid.Empty)
+        {
+            return Result.Failure(AppError.Validation("region_required", "Primary State / Region (region_id) is required."));
         }
 
         if (!Enum.TryParse(request.PriceBasis, ignoreCase: true, out priceBasis))

@@ -46,7 +46,7 @@ public sealed class ProviderHotelsController(
         CancellationToken cancellationToken)
     {
         var result = await hotelService.CreateHotelAsync(currentUser.UserId, organizationId, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{organizationId}/hotels/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{organizationId}/hotels/{created.Id}", "Accommodation property created successfully.");
     }
 
     [HttpPut("{propertyId:guid}")]
@@ -60,7 +60,7 @@ public sealed class ProviderHotelsController(
         CancellationToken cancellationToken)
     {
         var result = await hotelService.UpdateHotelAsync(currentUser.UserId, organizationId, propertyId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Accommodation property updated successfully.");
     }
 
     [HttpPost("{propertyId:guid}/submit")]
@@ -72,7 +72,7 @@ public sealed class ProviderHotelsController(
         CancellationToken cancellationToken)
     {
         var result = await hotelService.SubmitHotelAsync(currentUser.UserId, organizationId, propertyId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Accommodation property submitted to the Ministry review queue.");
     }
 
     [HttpPost("{propertyId:guid}/withdraw")]
@@ -84,7 +84,7 @@ public sealed class ProviderHotelsController(
         CancellationToken cancellationToken)
     {
         var result = await hotelService.WithdrawHotelAsync(currentUser.UserId, organizationId, propertyId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Accommodation property returned to Draft.");
     }
 
     [HttpPost("{propertyId:guid}/rooms")]
@@ -97,7 +97,7 @@ public sealed class ProviderHotelsController(
         CancellationToken cancellationToken)
     {
         var result = await hotelService.CreateRoomTypeAsync(currentUser.UserId, organizationId, propertyId, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{organizationId}/hotels/{propertyId}/rooms/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{organizationId}/hotels/{propertyId}/rooms/{created.Id}", "Room type added successfully.");
     }
 
     [HttpPut("{propertyId:guid}/rooms/{roomTypeId:guid}")]
@@ -118,7 +118,7 @@ public sealed class ProviderHotelsController(
             request,
             cancellationToken);
 
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Room type updated successfully.");
     }
 
     [HttpDelete("{propertyId:guid}/rooms/{roomTypeId:guid}")]
@@ -131,6 +131,6 @@ public sealed class ProviderHotelsController(
         CancellationToken cancellationToken)
     {
         var result = await hotelService.DeleteRoomTypeAsync(currentUser.UserId, organizationId, propertyId, roomTypeId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Room type removed successfully.");
     }
 }

@@ -23,6 +23,13 @@ public static class CatalogWorkflow
                 "Both English (name_en) and Myanmar (name_my) names are required before submission."));
         }
 
+        if (!listing.RegionId.HasValue || listing.RegionId.Value == Guid.Empty)
+        {
+            return Result.Failure(AppError.Validation(
+                "region_required",
+                "A State / Region (region_id) is required before submitting a listing."));
+        }
+
         listing.Status = ListingStatus.PendingReview;
         listing.SubmittedAt = now;
         return Result.Success();

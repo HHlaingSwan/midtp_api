@@ -79,12 +79,10 @@ internal sealed class IdempotencyResourceFilter(
         {
             if (effectiveRequired)
             {
-                await WriteProblemAsync(
+                await WriteErrorAsync(
                     httpContext,
                     StatusCodes.Status400BadRequest,
-                    "missing_idempotency_key",
-                    "Missing Idempotency-Key header",
-                    $"This endpoint requires an '{IdempotentAttribute.HeaderName}' header.");
+                    "Unable to verify duplicate request protection. Please refresh the page and submit again.");
                 return;
             }
 
@@ -94,12 +92,10 @@ internal sealed class IdempotencyResourceFilter(
 
         if (rawKey.Length > MaxKeyLength)
         {
-            await WriteProblemAsync(
+            await WriteErrorAsync(
                 httpContext,
                 StatusCodes.Status400BadRequest,
-                "invalid_idempotency_key",
-                "Invalid Idempotency-Key header",
-                $"'{IdempotentAttribute.HeaderName}' must not exceed {MaxKeyLength} characters.");
+                "Invalid request key format. Please refresh the page and submit again.");
             return;
         }
 
@@ -123,12 +119,10 @@ internal sealed class IdempotencyResourceFilter(
 
         if (acquire.Status == IdempotencyAcquireStatus.ConcurrentConflict)
         {
-            await WriteProblemAsync(
+            await WriteErrorAsync(
                 httpContext,
                 StatusCodes.Status409Conflict,
-                "idempotency_key_in_flight",
-                "Idempotency conflict",
-                "A request with the same Idempotency-Key is currently being processed.");
+                "Your previous submission is still being processed. Please wait a moment.");
             return;
         }
 
@@ -137,23 +131,19 @@ internal sealed class IdempotencyResourceFilter(
             var existing = acquire.Record!;
             if (!string.Equals(existing.RequestHash, requestHash, StringComparison.Ordinal))
             {
-                await WriteProblemAsync(
+                await WriteErrorAsync(
                     httpContext,
                     StatusCodes.Status409Conflict,
-                    "idempotency_key_payload_mismatch",
-                    "Idempotency key reuse mismatch",
-                    "This Idempotency-Key was already used for a different endpoint or request payload.");
+                    "A duplicate request key was reused for a different action. Please try submitting again.");
                 return;
             }
 
             if (!existing.IsCompleted)
             {
-                await WriteProblemAsync(
+                await WriteErrorAsync(
                     httpContext,
                     StatusCodes.Status409Conflict,
-                    "idempotency_key_in_flight",
-                    "Idempotency conflict",
-                    "A request with the same Idempotency-Key is currently being processed.");
+                    "Your previous submission is still being processed. Please wait a moment.");
                 return;
             }
 
@@ -242,26 +232,13 @@ internal sealed class IdempotencyResourceFilter(
         return TokenHelper.HashToken($"{request.Method}\n{request.Path}\n{request.QueryString}\n{bodyPart}");
     }
 
-    private static async Task WriteProblemAsync(
+    private static async Task WriteErrorAsync(
         HttpContext httpContext,
         int statusCode,
-        string errorCode,
-        string title,
-        string detail)
+        string message)
     {
-        var traceId = Activity.Current?.TraceId.ToHexString() ?? httpContext.TraceIdentifier;
-        var problem = new ProblemDetails
-        {
-            Status = statusCode,
-            Title = title,
-            Detail = detail,
-            Instance = httpContext.Request.Path
-        };
-        problem.Extensions["error_code"] = errorCode;
-        problem.Extensions["trace_id"] = traceId;
-
         httpContext.Response.StatusCode = statusCode;
-        httpContext.Response.ContentType = "application/problem+json";
-        await httpContext.Response.WriteAsJsonAsync(problem, httpContext.RequestAborted);
+        httpContext.Response.ContentType = "application/json; charset=utf-8";
+        await httpContext.Response.WriteAsJsonAsync(Models.ApiResponse.Fail(message), httpContext.RequestAborted);
     }
 }

@@ -1,8 +1,10 @@
 using Idtp.Controller.Extensions;
+using Idtp.Controller.Options;
 using Idtp.Service.Dtos.Auth;
 using Idtp.Service.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Idtp.Controller.Controllers;
 
@@ -14,6 +16,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthSessionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login(
@@ -26,11 +29,12 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
             Request.Headers.UserAgent.ToString(),
             cancellationToken);
 
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Signed in successfully.");
     }
 
     [HttpPost("google")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthSessionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -45,11 +49,12 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
             Request.Headers.UserAgent.ToString(),
             cancellationToken);
 
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Signed in with Google successfully.");
     }
 
     [HttpPost("register")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthMessageResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -63,6 +68,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
 
     [HttpPost("verify-contact")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthMessageResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> VerifyContact(
@@ -75,6 +81,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
 
     [HttpPost("forgot-password")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthMessageResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> ForgotPassword(
         [FromBody] ForgotPasswordRequest request,
@@ -86,6 +93,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
 
     [HttpPost("reset-password")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthStrict)]
     [ProducesResponseType(typeof(AuthMessageResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResetPassword(
@@ -117,7 +125,7 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
         var result = await authService.LogoutAsync(ExtractBearerToken(), cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Signed out successfully.");
     }
 
     private string ExtractBearerToken()

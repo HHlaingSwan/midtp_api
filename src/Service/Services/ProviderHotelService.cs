@@ -12,6 +12,8 @@ namespace Idtp.Service.Services;
 public sealed class ProviderHotelService(
     IHotelRepository hotelRepository,
     IOrganizationAccessGuard accessGuard,
+    IAuditService auditService,
+    ICacheService cacheService,
     IUnitOfWork unitOfWork,
     IClock clock) : IProviderHotelService
 {
@@ -148,6 +150,10 @@ public sealed class ProviderHotelService(
 
         hotelRepository.UpdateProperty(property);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (property.Status == ListingStatus.Published)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result<PropertyDto>.Success(property.ToDto());
     }
@@ -184,6 +190,7 @@ public sealed class ProviderHotelService(
         }
 
         hotelRepository.UpdateProperty(property);
+        auditService.Record(userId, "catalog.submitted", "Hotel", property.Id.ToString("D"), details: new { property.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<PropertyDto>.Success(property.ToDto());
@@ -213,6 +220,7 @@ public sealed class ProviderHotelService(
             return Result<PropertyDto>.Failure(AppError.NotFound("hotel_not_found", "Hotel property was not found."));
         }
 
+        var wasPublished = property.Status == ListingStatus.Published;
         var transition = CatalogWorkflow.WithdrawSubmission(property);
         if (transition.IsFailure)
         {
@@ -220,7 +228,12 @@ public sealed class ProviderHotelService(
         }
 
         hotelRepository.UpdateProperty(property);
+        auditService.Record(userId, "catalog.withdrawn", "Hotel", property.Id.ToString("D"), details: new { property.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (wasPublished)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result<PropertyDto>.Success(property.ToDto());
     }
@@ -282,6 +295,10 @@ public sealed class ProviderHotelService(
 
         hotelRepository.AddRoomType(room);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (property.Status == ListingStatus.Published)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result<RoomTypeDto>.Success(room.ToDto());
     }
@@ -349,6 +366,10 @@ public sealed class ProviderHotelService(
 
         hotelRepository.UpdateRoomType(room);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (property.Status == ListingStatus.Published)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result<RoomTypeDto>.Success(room.ToDto());
     }
@@ -386,6 +407,10 @@ public sealed class ProviderHotelService(
 
         hotelRepository.RemoveRoomType(room);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (property.Status == ListingStatus.Published)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result.Success();
     }
@@ -397,6 +422,11 @@ public sealed class ProviderHotelService(
         if (string.IsNullOrWhiteSpace(request.NameEn) || string.IsNullOrWhiteSpace(request.NameMy))
         {
             return Result.Failure(AppError.Validation("missing_names", "Both name_en and name_my are required."));
+        }
+
+        if (!request.RegionId.HasValue || request.RegionId.Value == Guid.Empty)
+        {
+            return Result.Failure(AppError.Validation("region_required", "State / Region (region_id) is required."));
         }
 
         if (!Enum.TryParse(request.PropertyType, ignoreCase: true, out propertyType))

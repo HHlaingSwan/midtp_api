@@ -14,9 +14,15 @@ public sealed class AdminCatalogService(
     IHotelRepository hotelRepository,
     ITourRepository tourRepository,
     IGuideRepository guideRepository,
-    ISpecialtyCatalogRepository specialtyRepository,
+    IDiningRepository diningRepository,
+    IWellnessRepository wellnessRepository,
+    INightlifeRepository nightlifeRepository,
+    IGroundTransportRepository groundTransportRepository,
+    IRetailRepository retailRepository,
+    IEventOrganizerRepository eventOrganizerRepository,
     IRegionalTipRepository regionalTipRepository,
     IAuditService auditService,
+    ICacheService cacheService,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     IClock clock) : IAdminCatalogService
@@ -49,27 +55,27 @@ public sealed class AdminCatalogService(
         }
         if (Wants("Dining"))
         {
-            queue.AddRange((await specialtyRepository.ListPendingDiningAsync(cancellationToken)).Select(x => ToQueueItem("Dining", x)));
+            queue.AddRange((await diningRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("Dining", x)));
         }
         if (Wants("Wellness"))
         {
-            queue.AddRange((await specialtyRepository.ListPendingWellnessAsync(cancellationToken)).Select(x => ToQueueItem("Wellness", x)));
+            queue.AddRange((await wellnessRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("Wellness", x)));
         }
         if (Wants("Nightlife"))
         {
-            queue.AddRange((await specialtyRepository.ListPendingNightlifeAsync(cancellationToken)).Select(x => ToQueueItem("Nightlife", x)));
+            queue.AddRange((await nightlifeRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("Nightlife", x)));
         }
         if (Wants("GroundTransport"))
         {
-            queue.AddRange((await specialtyRepository.ListPendingGroundTransportAsync(cancellationToken)).Select(x => ToQueueItem("GroundTransport", x)));
+            queue.AddRange((await groundTransportRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("GroundTransport", x)));
         }
         if (Wants("Retail"))
         {
-            queue.AddRange((await specialtyRepository.ListPendingRetailAsync(cancellationToken)).Select(x => ToQueueItem("Retail", x)));
+            queue.AddRange((await retailRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("Retail", x)));
         }
         if (Wants("EventOrganizer"))
         {
-            queue.AddRange((await specialtyRepository.ListPendingEventOrganizersAsync(cancellationToken)).Select(x => ToQueueItem("EventOrganizer", x)));
+            queue.AddRange((await eventOrganizerRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("EventOrganizer", x)));
         }
 
         var ordered = queue.OrderBy(q => q.SubmittedAt).ToArray();
@@ -111,6 +117,7 @@ public sealed class AdminCatalogService(
         markUpdated();
         auditService.Record(currentUser.UserId, "catalog.reviewed", listingKind, listingId.ToString("D"), details: new { Status = decisionStatus.ToString() });
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
         return Result.Success();
     }
 
@@ -151,6 +158,7 @@ public sealed class AdminCatalogService(
         markUpdated();
         auditService.Record(currentUser.UserId, "catalog.featured_updated", listingKind, listingId.ToString("D"), details: new { request.IsFeatured, listing.FeaturedOrder });
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
         return Result.Success();
     }
 
@@ -343,28 +351,28 @@ public sealed class AdminCatalogService(
                 return guide is null ? null : (guide, () => guideRepository.Update(guide));
 
             case "dining" or "restaurant":
-                var dining = await specialtyRepository.GetDiningByIdAsync(id, ct);
-                return dining is null ? null : (dining, () => specialtyRepository.UpdateDining(dining));
+                var dining = await diningRepository.GetByIdAsync(id, ct);
+                return dining is null ? null : (dining, () => diningRepository.Update(dining));
 
             case "wellness":
-                var wellness = await specialtyRepository.GetWellnessByIdAsync(id, ct);
-                return wellness is null ? null : (wellness, () => specialtyRepository.UpdateWellness(wellness));
+                var wellness = await wellnessRepository.GetByIdAsync(id, ct);
+                return wellness is null ? null : (wellness, () => wellnessRepository.Update(wellness));
 
             case "nightlife":
-                var nightlife = await specialtyRepository.GetNightlifeByIdAsync(id, ct);
-                return nightlife is null ? null : (nightlife, () => specialtyRepository.UpdateNightlife(nightlife));
+                var nightlife = await nightlifeRepository.GetByIdAsync(id, ct);
+                return nightlife is null ? null : (nightlife, () => nightlifeRepository.Update(nightlife));
 
             case "groundtransport" or "transport":
-                var transport = await specialtyRepository.GetGroundTransportByIdAsync(id, ct);
-                return transport is null ? null : (transport, () => specialtyRepository.UpdateGroundTransport(transport));
+                var transport = await groundTransportRepository.GetByIdAsync(id, ct);
+                return transport is null ? null : (transport, () => groundTransportRepository.Update(transport));
 
             case "retail" or "souvenir":
-                var retail = await specialtyRepository.GetRetailByIdAsync(id, ct);
-                return retail is null ? null : (retail, () => specialtyRepository.UpdateRetail(retail));
+                var retail = await retailRepository.GetByIdAsync(id, ct);
+                return retail is null ? null : (retail, () => retailRepository.Update(retail));
 
             case "eventorganizer" or "event":
-                var ev = await specialtyRepository.GetEventOrganizerByIdAsync(id, ct);
-                return ev is null ? null : (ev, () => specialtyRepository.UpdateEventOrganizer(ev));
+                var ev = await eventOrganizerRepository.GetByIdAsync(id, ct);
+                return ev is null ? null : (ev, () => eventOrganizerRepository.Update(ev));
 
             default:
                 return null;

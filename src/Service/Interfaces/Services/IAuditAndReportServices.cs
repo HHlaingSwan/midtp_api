@@ -79,4 +79,42 @@ public interface IAdminReportService
     Task<Result<IReadOnlyList<CatalogExportRowDto>>> ListOrganizationListingsAsync(
         Guid organizationId,
         CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<ListingPerformanceReportRowDto>>> ListOrganizationListingPerformanceAsync(
+        Guid organizationId,
+        Guid? regionId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<IReadOnlyList<RegionalReportSummaryRowDto>>> GetRegionalSummaryAsync(
+        string? category,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<CsvExportFile>> ExportRegionalSummaryCsvAsync(
+        string? category,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IProviderReportService
+{
+    Task<Result<ProviderOrganizationReportDto>> GetOrganizationReportAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid? regionId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<CsvExportFile>> ExportOrganizationReportCsvAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid? regionId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        CancellationToken cancellationToken = default);
 }

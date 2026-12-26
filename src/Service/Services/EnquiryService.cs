@@ -14,7 +14,12 @@ public sealed class EnquiryService(
     IHotelRepository hotelRepository,
     ITourRepository tourRepository,
     IGuideRepository guideRepository,
-    ISpecialtyCatalogRepository specialtyRepository,
+    IDiningRepository diningRepository,
+    IWellnessRepository wellnessRepository,
+    INightlifeRepository nightlifeRepository,
+    IGroundTransportRepository groundTransportRepository,
+    IRetailRepository retailRepository,
+    IEventOrganizerRepository eventOrganizerRepository,
     IOrganizationRepository organizationRepository,
     INotificationRepository notificationRepository,
     IOrganizationAccessGuard accessGuard,
@@ -266,14 +271,18 @@ public sealed class EnquiryService(
         category switch
         {
             StakeholderCategory.Accommodation => (await hotelRepository.GetPropertyByIdAsync(targetId, false, ct)) is { Status: ListingStatus.Published } h ? h.OrganizationId : null,
-            StakeholderCategory.TourOperator => (await tourRepository.GetPackageByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } p ? p.OrganizationId : null,
+            StakeholderCategory.TourOperator => (await tourRepository.GetPackageByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } p
+                ? p.OrganizationId
+                : (await tourRepository.GetOperatorProfileByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } op
+                    ? op.OrganizationId
+                    : null,
             StakeholderCategory.TourGuide => (await guideRepository.GetByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } g ? g.OrganizationId : null,
-            StakeholderCategory.Dining => (await specialtyRepository.GetDiningByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } d ? d.OrganizationId : null,
-            StakeholderCategory.Wellness => (await specialtyRepository.GetWellnessByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } w ? w.OrganizationId : null,
-            StakeholderCategory.Nightlife => (await specialtyRepository.GetNightlifeByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } n ? n.OrganizationId : null,
-            StakeholderCategory.GroundTransport => (await specialtyRepository.GetGroundTransportByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } gt ? gt.OrganizationId : null,
-            StakeholderCategory.Retail => (await specialtyRepository.GetRetailByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } r ? r.OrganizationId : null,
-            StakeholderCategory.EventOrganizer => (await specialtyRepository.GetEventOrganizerByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } ev ? ev.OrganizationId : null,
+            StakeholderCategory.Dining => (await diningRepository.GetByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } d ? d.OrganizationId : null,
+            StakeholderCategory.Wellness => (await wellnessRepository.GetByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } w ? w.OrganizationId : null,
+            StakeholderCategory.Nightlife => (await nightlifeRepository.GetByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } n ? n.OrganizationId : null,
+            StakeholderCategory.GroundTransport => (await groundTransportRepository.GetByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } gt ? gt.OrganizationId : null,
+            StakeholderCategory.Retail => (await retailRepository.GetByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } r ? r.OrganizationId : null,
+            StakeholderCategory.EventOrganizer => (await eventOrganizerRepository.GetByIdAsync(targetId, ct)) is { Status: ListingStatus.Published } ev ? ev.OrganizationId : null,
             _ => null
         };
 

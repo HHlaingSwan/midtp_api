@@ -13,6 +13,7 @@ public sealed class MeService(
     IOrganizationRepository organizationRepository,
     ISessionRepository sessionRepository,
     IPasswordHasher passwordHasher,
+    IAuditService auditService,
     IUnitOfWork unitOfWork,
     IClock clock) : IMeService
 {
@@ -54,7 +55,7 @@ public sealed class MeService(
             if (!LocaleCode.TryParse(request.Locale, out var parsedLocale))
             {
                 return Result<CurrentUserDto>.Failure(
-                    AppError.Validation("invalid_locale", "Locale must be 'en' or 'my'."));
+                    AppError.Validation("invalid_locale", LocaleCode.ValidationMessage));
             }
             user.Locale = parsedLocale.Value;
         }
@@ -75,6 +76,7 @@ public sealed class MeService(
         user.RegionId = request.RegionId;
 
         userRepository.Update(user);
+        auditService.Record(user.Id, "user.profile_updated", "User", user.Id.ToString("D"));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var memberships = await organizationRepository.ListActiveMembershipsForUserAsync(userId, cancellationToken);
@@ -116,6 +118,7 @@ public sealed class MeService(
             exceptSessionId: currentSessionId,
             cancellationToken: cancellationToken);
 
+        auditService.Record(user.Id, "auth.password_changed", "User", user.Id.ToString("D"));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

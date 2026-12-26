@@ -34,7 +34,7 @@ public sealed class ProviderToursController(
         CancellationToken cancellationToken)
     {
         var result = await tourService.UpsertOperatorProfileAsync(currentUser.UserId, organizationId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Tour operator profile saved successfully.");
     }
 
     [HttpPost("operator-profile/submit")]
@@ -43,7 +43,7 @@ public sealed class ProviderToursController(
     public async Task<IActionResult> SubmitOperatorProfile(Guid organizationId, CancellationToken cancellationToken)
     {
         var result = await tourService.SubmitOperatorProfileAsync(currentUser.UserId, organizationId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Tour operator profile submitted to the Ministry review queue.");
     }
 
     [HttpGet("tour-packages")]
@@ -75,7 +75,7 @@ public sealed class ProviderToursController(
         CancellationToken cancellationToken)
     {
         var result = await tourService.CreatePackageAsync(currentUser.UserId, organizationId, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{organizationId}/tour-packages/{created.Id}");
+        return result.ToCreatedResult(this, created => $"/api/v1/provider/organizations/{organizationId}/tour-packages/{created.Id}", "Tour package created successfully.");
     }
 
     [HttpPut("tour-packages/{packageId:guid}")]
@@ -88,7 +88,7 @@ public sealed class ProviderToursController(
         CancellationToken cancellationToken)
     {
         var result = await tourService.UpdatePackageAsync(currentUser.UserId, organizationId, packageId, request, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Tour package updated successfully.");
     }
 
     [HttpPost("tour-packages/{packageId:guid}/submit")]
@@ -100,7 +100,7 @@ public sealed class ProviderToursController(
         CancellationToken cancellationToken)
     {
         var result = await tourService.SubmitPackageAsync(currentUser.UserId, organizationId, packageId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Tour package submitted to the Ministry review queue.");
     }
 
     [HttpPost("tour-packages/{packageId:guid}/withdraw")]
@@ -112,6 +112,6 @@ public sealed class ProviderToursController(
         CancellationToken cancellationToken)
     {
         var result = await tourService.WithdrawPackageAsync(currentUser.UserId, organizationId, packageId, cancellationToken);
-        return result.ToActionResult(this);
+        return result.ToActionResult(this, "Tour package returned to Draft.");
     }
 }

@@ -105,3 +105,81 @@ public sealed record AdminOrganizationReportItemDto(
     int TotalBookings,
     int ConfirmedBookings,
     DateTimeOffset CreatedAt);
+
+public sealed record RegionalCategoryBreakdownDto(
+    string Category,
+    int TotalListings,
+    int PublishedListings);
+
+public sealed record RegionalReportSummaryRowDto(
+    Guid RegionId,
+    string RegionCode,
+    string RegionNameEn,
+    string RegionNameMy,
+    int ActiveProvidersCount,
+    int TotalListings,
+    int PublishedListings,
+    int PendingReviewListings,
+    int TotalBookings,
+    int ConfirmedBookings,
+    int PendingBookings,
+    int TotalUnitsOrPax,
+    decimal ConfirmedAmountMmk,
+    decimal ConfirmedAmountUsd,
+    int TotalEnquiries,
+    IReadOnlyList<RegionalCategoryBreakdownDto> Categories);
+
+public sealed record ListingPerformanceReportRowDto(
+    string ListingKind,
+    Guid ListingId,
+    Guid OrganizationId,
+    Guid? RegionId,
+    string? RegionCode,
+    string? RegionNameEn,
+    string? RegionNameMy,
+    string NameEn,
+    string NameMy,
+    string Status,
+    bool IsFeatured,
+    int TotalBookings,
+    int ConfirmedBookings,
+    int PendingBookings,
+    int TotalUnitsOrPax,
+    decimal ConfirmedAmountMmk,
+    decimal ConfirmedAmountUsd,
+    int TotalEnquiries,
+    DateTimeOffset? PublishedAt,
+    DateTimeOffset CreatedAt);
+
+public sealed record ProviderRegionRollupDto(
+    Guid? RegionId,
+    string? RegionCode,
+    string RegionNameEn,
+    string RegionNameMy,
+    int TotalListings,
+    int PublishedListings,
+    int TotalBookings,
+    int ConfirmedBookings,
+    int TotalUnitsOrPax,
+    decimal ConfirmedAmountMmk,
+    decimal ConfirmedAmountUsd,
+    int TotalEnquiries);
+
+public sealed record ProviderOrganizationReportDto(
+    Guid OrganizationId,
+    string Category,
+    string LegalNameEn,
+    string LegalNameMy,
+    int TotalListings,
+    int PublishedListings,
+    int PendingReviewListings,
+    int TotalBookings,
+    int ConfirmedBookings,
+    int PendingBookings,
+    int TotalUnitsOrPax,
+    decimal ConfirmedAmountMmk,
+    decimal ConfirmedAmountUsd,
+    int TotalEnquiries,
+    int OpenEnquiries,
+    IReadOnlyList<ProviderRegionRollupDto> Regions,
+    IReadOnlyList<ListingPerformanceReportRowDto> Listings);

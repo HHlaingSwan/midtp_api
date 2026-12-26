@@ -12,6 +12,9 @@ namespace Idtp.Service.Services;
 
 public sealed class AdminGeographyService(
     IRegionRepository regionRepository,
+    IAuditService auditService,
+    ICacheService cacheService,
+    ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     IClock clock) : IAdminGeographyService
 {
@@ -114,8 +117,10 @@ public sealed class AdminGeographyService(
         };
 
         regionRepository.Add(region);
+        auditService.Record(currentUser.UserId, "geography.region_created", "Region", region.Id.ToString("D"), details: new { region.Code, Level = region.Level.ToString(), region.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
         regionRepository.InvalidateCache();
+        await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Geography, cancellationToken);
 
         return Result<AdminRegionDto>.Success(region.ToAdminDto());
     }
@@ -173,8 +178,10 @@ public sealed class AdminGeographyService(
         region.SortOrder = request.SortOrder;
 
         regionRepository.Update(region);
+        auditService.Record(currentUser.UserId, "geography.region_updated", "Region", region.Id.ToString("D"), details: new { region.Code, region.IsActive, region.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
         regionRepository.InvalidateCache();
+        await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Geography, cancellationToken);
 
         return Result<AdminRegionDto>.Success(region.ToAdminDto());
     }
