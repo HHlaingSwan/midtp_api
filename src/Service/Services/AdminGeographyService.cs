@@ -65,7 +65,7 @@ public sealed class AdminGeographyService(
             : Result<AdminRegionDto>.Success(region.ToAdminDto());
     }
 
-    public async Task<Result<AdminRegionDto>> CreateRegionAsync(
+    public async Task<Result<MutationResultDto>> CreateRegionAsync(
         CreateRegionRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -73,33 +73,33 @@ public sealed class AdminGeographyService(
 
         if (!Enum.TryParse<RegionLevel>(request.Level, ignoreCase: true, out var level))
         {
-            return Result<AdminRegionDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("invalid_region_level", "Level must be Country, StateRegion, District, or Township."));
         }
 
         var codeValidation = NormalizeCode(request.Code);
         if (codeValidation.IsFailure)
         {
-            return Result<AdminRegionDto>.Failure(codeValidation.Error!.Value);
+            return Result<MutationResultDto>.Failure(codeValidation.Error!.Value);
         }
 
         if (string.IsNullOrWhiteSpace(request.NameEn) || string.IsNullOrWhiteSpace(request.NameMy))
         {
-            return Result<AdminRegionDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("missing_names", "Both English (name_en) and Myanmar (name_my) names are required."));
         }
 
         var code = codeValidation.Value!;
         if (await regionRepository.CodeExistsAsync(code, cancellationToken: cancellationToken))
         {
-            return Result<AdminRegionDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Conflict("region_code_exists", $"A region with code '{code}' already exists."));
         }
 
         var hierarchyCheck = await ValidateParentHierarchyAsync(null, level, request.ParentId, cancellationToken);
         if (hierarchyCheck.IsFailure)
         {
-            return Result<AdminRegionDto>.Failure(hierarchyCheck.Error!.Value);
+            return Result<MutationResultDto>.Failure(hierarchyCheck.Error!.Value);
         }
 
         var region = new Region
@@ -122,10 +122,11 @@ public sealed class AdminGeographyService(
         regionRepository.InvalidateCache();
         await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Geography, cancellationToken);
 
-        return Result<AdminRegionDto>.Success(region.ToAdminDto());
+        return Result<MutationResultDto>.Success(
+            new MutationResultDto(region.Id, region.IsActive ? "Active" : "Inactive", region.Version));
     }
 
-    public async Task<Result<AdminRegionDto>> UpdateRegionAsync(
+    public async Task<Result<MutationResultDto>> UpdateRegionAsync(
         Guid id,
         UpdateRegionRequest request,
         CancellationToken cancellationToken = default)
@@ -135,38 +136,38 @@ public sealed class AdminGeographyService(
         var region = await regionRepository.GetByIdAsync(id, cancellationToken);
         if (region is null)
         {
-            return Result<AdminRegionDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.NotFound("region_not_found", "Region was not found."));
         }
 
         if (ConcurrencyGuard.Check(region, request.ExpectedVersion) is { } conflict)
         {
-            return Result<AdminRegionDto>.Failure(conflict);
+            return Result<MutationResultDto>.Failure(conflict);
         }
 
         var codeValidation = NormalizeCode(request.Code);
         if (codeValidation.IsFailure)
         {
-            return Result<AdminRegionDto>.Failure(codeValidation.Error!.Value);
+            return Result<MutationResultDto>.Failure(codeValidation.Error!.Value);
         }
 
         if (string.IsNullOrWhiteSpace(request.NameEn) || string.IsNullOrWhiteSpace(request.NameMy))
         {
-            return Result<AdminRegionDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("missing_names", "Both English (name_en) and Myanmar (name_my) names are required."));
         }
 
         var code = codeValidation.Value!;
         if (await regionRepository.CodeExistsAsync(code, excludeId: id, cancellationToken: cancellationToken))
         {
-            return Result<AdminRegionDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Conflict("region_code_exists", $"Another region with code '{code}' already exists."));
         }
 
         var hierarchyCheck = await ValidateParentHierarchyAsync(id, region.Level, request.ParentId, cancellationToken);
         if (hierarchyCheck.IsFailure)
         {
-            return Result<AdminRegionDto>.Failure(hierarchyCheck.Error!.Value);
+            return Result<MutationResultDto>.Failure(hierarchyCheck.Error!.Value);
         }
 
         region.Code = code;
@@ -183,7 +184,8 @@ public sealed class AdminGeographyService(
         regionRepository.InvalidateCache();
         await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Geography, cancellationToken);
 
-        return Result<AdminRegionDto>.Success(region.ToAdminDto());
+        return Result<MutationResultDto>.Success(
+            new MutationResultDto(region.Id, region.IsActive ? "Active" : "Inactive", region.Version));
     }
 
     private async Task<Result<Guid?>> ValidateParentHierarchyAsync(

@@ -18,28 +18,20 @@ public interface IAdminUserService
         Guid userId,
         CancellationToken cancellationToken = default);
 
-    Task<Result<AdminUserDetailDto>> CreateStaffUserAsync(
+    Task<Result<MutationResultDto>> CreateStaffUserAsync(
         ICurrentUser actor,
         CreateStaffUserRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<AdminUserDetailDto>> UpdateUserStatusAsync(
+    Task<Result<MutationResultDto>> UpdateUserStatusAsync(
         ICurrentUser actor,
         Guid targetUserId,
         UpdateUserStatusRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<AdminUserDetailDto>> UpdateUserPermissionsAsync(
-        ICurrentUser actor,
-        Guid targetUserId,
-        UpdateUserPermissionsRequest request,
-        CancellationToken cancellationToken = default);
-
-    Task<Result<AdminUserDetailDto>> UpdateUserRolesAsync(
+    Task<Result<MutationResultDto>> UpdateUserRolesAsync(
         ICurrentUser actor,
         Guid targetUserId,
         UpdateUserRolesRequest request,
         CancellationToken cancellationToken = default);
-
-    IReadOnlyList<PermissionDefinitionDto> GetAvailablePermissions();
 }

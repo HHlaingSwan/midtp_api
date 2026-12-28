@@ -9,6 +9,19 @@ public sealed record OrganizationCredentialItemDto(
     Guid? DocumentMediaId,
     string Status);
 
+public sealed record OrganizationSummaryDto(
+    Guid Id,
+    string Category,
+    string Status,
+    string LegalNameEn,
+    string LegalNameMy,
+    string? DisplayNameEn,
+    string? DisplayNameMy,
+    Guid? RegionId,
+    string? LicenseNumber,
+    uint Version,
+    DateTimeOffset CreatedAt);
+
 public sealed record OrganizationDto(
     Guid Id,
     string Category,
@@ -96,20 +109,13 @@ public sealed record CreateAdminOrganizationRequest(
     string Category,
     string LegalNameEn,
     string LegalNameMy,
-    string? DisplayNameEn = null,
-    string? DisplayNameMy = null,
-    short? YearEstablished = null,
-    Guid? RegionId = null,
-    Guid? TownshipId = null,
-    string? AddressEn = null,
-    string? AddressMy = null,
-    string? Phone = null,
-    string? Email = null,
-    string? Website = null,
-    string? LicenseNumber = null,
-    string? OwnerEmail = null,
+    string LicenseNumber,
+    short YearEstablished,
+    Guid RegionId,
+    Guid TownshipId,
+    string OwnerEmail,
+    string OwnerDisplayName,
     string? OwnerPassword = null,
-    string? OwnerDisplayName = null,
     bool VerifyImmediately = false);
 
 public sealed record UpdateAdminOrganizationRequest(

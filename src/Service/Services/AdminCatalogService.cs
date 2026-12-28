@@ -121,6 +121,78 @@ public sealed class AdminCatalogService(
         return Result.Success();
     }
 
+    public async Task<Result<IReadOnlyList<FeaturedCandidateDto>>> ListFeaturedCandidatesAsync(
+        string listingKind,
+        string? search,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(listingKind))
+        {
+            return Result<IReadOnlyList<FeaturedCandidateDto>>.Failure(
+                AppError.Validation("missing_listing_kind", "listing_kind is required."));
+        }
+
+        var cleanSearch = search?.Trim();
+        IReadOnlyList<ICatalogListing> items;
+        string canonicalKind;
+
+        switch (listingKind.Trim().ToLowerInvariant())
+        {
+            case "hotel" or "accommodation" or "property":
+                canonicalKind = "Hotel";
+                items = (await hotelRepository.SearchPublishedAsync(null, null, null, null, cleanSearch, null, 0, 100, cancellationToken)).Items;
+                break;
+            case "tourpackage" or "package":
+                canonicalKind = "TourPackage";
+                items = (await tourRepository.SearchPublishedPackagesAsync(null, null, null, cleanSearch, null, 0, 100, cancellationToken)).Items;
+                break;
+            case "tourguide" or "guide":
+                canonicalKind = "TourGuide";
+                items = (await guideRepository.SearchPublishedAsync(null, null, cleanSearch, null, 0, 100, cancellationToken)).Items;
+                break;
+            case "dining" or "restaurant":
+                canonicalKind = "Dining";
+                items = (await diningRepository.SearchPublishedAsync(null, cleanSearch, null, 0, 100, cancellationToken)).Items;
+                break;
+            case "wellness":
+                canonicalKind = "Wellness";
+                items = (await wellnessRepository.SearchPublishedAsync(null, cleanSearch, null, 0, 100, cancellationToken)).Items;
+                break;
+            case "nightlife":
+                canonicalKind = "Nightlife";
+                items = (await nightlifeRepository.SearchPublishedAsync(null, cleanSearch, null, 0, 100, cancellationToken)).Items;
+                break;
+            case "groundtransport" or "transport":
+                canonicalKind = "GroundTransport";
+                items = (await groundTransportRepository.SearchPublishedAsync(null, cleanSearch, null, 0, 100, cancellationToken)).Items;
+                break;
+            case "retail" or "souvenir":
+                canonicalKind = "Retail";
+                items = (await retailRepository.SearchPublishedAsync(null, cleanSearch, null, 0, 100, cancellationToken)).Items;
+                break;
+            case "eventorganizer" or "event":
+                canonicalKind = "EventOrganizer";
+                items = (await eventOrganizerRepository.SearchPublishedAsync(null, cleanSearch, null, 0, 100, cancellationToken)).Items;
+                break;
+            default:
+                return Result<IReadOnlyList<FeaturedCandidateDto>>.Failure(
+                    AppError.Validation("invalid_listing_kind", $"Unknown listing kind '{listingKind}'."));
+        }
+
+        var dtos = items
+            .Select(x => new FeaturedCandidateDto(
+                x.Id,
+                canonicalKind,
+                x.NameEn,
+                x.NameMy,
+                x.IsFeatured,
+                x.FeaturedOrder,
+                x.Version))
+            .ToArray();
+
+        return Result<IReadOnlyList<FeaturedCandidateDto>>.Success(dtos);
+    }
+
     public async Task<Result> SetFeaturedAsync(
         string listingKind,
         Guid listingId,
@@ -213,7 +285,7 @@ public sealed class AdminCatalogService(
             : Result<RegionalTipDto>.Success(tip.ToDto());
     }
 
-    public async Task<Result<RegionalTipDto>> CreateRegionalTipAsync(
+    public async Task<Result<MutationResultDto>> CreateRegionalTipAsync(
         Guid authorUserId,
         WriteRegionalTipRequest request,
         CancellationToken cancellationToken = default)
@@ -223,7 +295,7 @@ public sealed class AdminCatalogService(
         var validation = ValidateTipRequest(request, out var tipType, out var status);
         if (validation.IsFailure)
         {
-            return Result<RegionalTipDto>.Failure(validation.Error!.Value);
+            return Result<MutationResultDto>.Failure(validation.Error!.Value);
         }
 
         var now = clock.UtcNow;
@@ -246,10 +318,10 @@ public sealed class AdminCatalogService(
 
         regionalTipRepository.Add(tip);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result<RegionalTipDto>.Success(tip.ToDto());
+        return Result<MutationResultDto>.Success(new MutationResultDto(tip.Id, tip.Status.ToString(), tip.Version));
     }
 
-    public async Task<Result<RegionalTipDto>> UpdateRegionalTipAsync(
+    public async Task<Result<MutationResultDto>> UpdateRegionalTipAsync(
         Guid id,
         WriteRegionalTipRequest request,
         CancellationToken cancellationToken = default)
@@ -259,18 +331,18 @@ public sealed class AdminCatalogService(
         var validation = ValidateTipRequest(request, out var tipType, out var status);
         if (validation.IsFailure)
         {
-            return Result<RegionalTipDto>.Failure(validation.Error!.Value);
+            return Result<MutationResultDto>.Failure(validation.Error!.Value);
         }
 
         var tip = await regionalTipRepository.GetByIdAsync(id, cancellationToken);
         if (tip is null)
         {
-            return Result<RegionalTipDto>.Failure(AppError.NotFound("regional_tip_not_found", "Regional tip was not found."));
+            return Result<MutationResultDto>.Failure(AppError.NotFound("regional_tip_not_found", "Regional tip was not found."));
         }
 
         if (ConcurrencyGuard.Check(tip, request.ExpectedVersion) is { } conflict)
         {
-            return Result<RegionalTipDto>.Failure(conflict);
+            return Result<MutationResultDto>.Failure(conflict);
         }
 
         tip.RegionId = request.RegionId;
@@ -290,7 +362,7 @@ public sealed class AdminCatalogService(
 
         regionalTipRepository.Update(tip);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result<RegionalTipDto>.Success(tip.ToDto());
+        return Result<MutationResultDto>.Success(new MutationResultDto(tip.Id, tip.Status.ToString(), tip.Version));
     }
 
     private static Result ValidateTipRequest(

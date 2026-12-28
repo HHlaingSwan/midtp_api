@@ -51,7 +51,7 @@ public sealed class AdminUsersController(
 
     [HttpPost("users")]
     [Idempotent(Required = true)]
-    [ProducesResponseType(typeof(AdminUserDetailDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -64,7 +64,7 @@ public sealed class AdminUsersController(
     }
 
     [HttpPatch("users/{id:guid}/status")]
-    [ProducesResponseType(typeof(AdminUserDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -77,22 +77,8 @@ public sealed class AdminUsersController(
         return result.ToActionResult(this, "User account status updated successfully.");
     }
 
-    [HttpPut("users/{id:guid}/permissions")]
-    [ProducesResponseType(typeof(AdminUserDetailDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateUserPermissions(
-        Guid id,
-        [FromBody] UpdateUserPermissionsRequest request,
-        CancellationToken cancellationToken)
-    {
-        var result = await adminUserService.UpdateUserPermissionsAsync(currentUser, id, request, cancellationToken);
-        return result.ToActionResult(this, "User permissions updated successfully.");
-    }
-
     [HttpPut("users/{id:guid}/roles")]
-    [ProducesResponseType(typeof(AdminUserDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -102,11 +88,6 @@ public sealed class AdminUsersController(
         CancellationToken cancellationToken)
     {
         var result = await adminUserService.UpdateUserRolesAsync(currentUser, id, request, cancellationToken);
-        return result.ToActionResult(this, "User roles and permissions updated successfully.");
+        return result.ToActionResult(this, "User roles updated successfully.");
     }
-
-    [HttpGet("permissions")]
-    [ProducesResponseType(typeof(IReadOnlyList<PermissionDefinitionDto>), StatusCodes.Status200OK)]
-    public IActionResult GetAvailablePermissions() =>
-        Ok(ApiResponse.Ok(adminUserService.GetAvailablePermissions(), "Available permissions loaded."));
 }

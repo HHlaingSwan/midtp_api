@@ -3,6 +3,7 @@ using Idtp.Entity.Common;
 using Idtp.Entity.Entities;
 using Idtp.Entity.Enums;
 using Idtp.Service.Common.Interfaces;
+using Idtp.Service.Common.Models;
 using Idtp.Service.Dtos.AdminUsers;
 using Idtp.Service.Interfaces.Repositories;
 using Idtp.Service.Interfaces.Services;
@@ -52,7 +53,7 @@ public sealed partial class RoleService(
             : Result<RoleDto>.Success(ToDto(role));
     }
 
-    public async Task<Result<RoleDto>> CreateRoleAsync(
+    public async Task<Result<MutationResultDto>> CreateRoleAsync(
         ICurrentUser actor,
         CreateRoleRequest request,
         CancellationToken cancellationToken = default)
@@ -63,25 +64,25 @@ public sealed partial class RoleService(
         var normalizedCode = NormalizeSlug(request.Code);
         if (string.IsNullOrEmpty(normalizedCode))
         {
-            return Result<RoleDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("invalid_role_code", "Role code must contain lowercase letters, numbers, or hyphens (e.g. regional-reviewer)."));
         }
 
         if (string.IsNullOrWhiteSpace(request.NameEn) || string.IsNullOrWhiteSpace(request.NameMy))
         {
-            return Result<RoleDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("missing_names", "Both English (name_en) and Myanmar (name_my) role names are required."));
         }
 
         var validatedPerms = ValidatePlatformPermissions(actor, request.Permissions ?? []);
         if (validatedPerms.IsFailure)
         {
-            return Result<RoleDto>.Failure(validatedPerms.Error!.Value);
+            return Result<MutationResultDto>.Failure(validatedPerms.Error!.Value);
         }
 
         if (await roleRepository.CodeExistsAsync(normalizedCode, cancellationToken: cancellationToken))
         {
-            return Result<RoleDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Conflict("role_code_exists", $"A role with code '{normalizedCode}' already exists."));
         }
 
@@ -118,10 +119,11 @@ public sealed partial class RoleService(
             details: new { role.Code, role.NameEn, Permissions = validatedPerms.Value });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<RoleDto>.Success(ToDto(role));
+        return Result<MutationResultDto>.Success(
+            new MutationResultDto(role.Id, role.IsActive ? "Active" : "Inactive", role.Version));
     }
 
-    public async Task<Result<RoleDto>> UpdateRoleAsync(
+    public async Task<Result<MutationResultDto>> UpdateRoleAsync(
         ICurrentUser actor,
         Guid id,
         UpdateRoleRequest request,
@@ -132,25 +134,25 @@ public sealed partial class RoleService(
 
         if (string.IsNullOrWhiteSpace(request.NameEn) || string.IsNullOrWhiteSpace(request.NameMy))
         {
-            return Result<RoleDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("missing_names", "Both English (name_en) and Myanmar (name_my) role names are required."));
         }
 
         var role = await roleRepository.GetByIdAsync(id, cancellationToken);
         if (role is null)
         {
-            return Result<RoleDto>.Failure(AppError.NotFound("role_not_found", "Role was not found."));
+            return Result<MutationResultDto>.Failure(AppError.NotFound("role_not_found", "Role was not found."));
         }
 
         if (ConcurrencyGuard.Check(role, request.ExpectedVersion) is { } conflict)
         {
-            return Result<RoleDto>.Failure(conflict);
+            return Result<MutationResultDto>.Failure(conflict);
         }
 
         var validatedPerms = ValidatePlatformPermissions(actor, request.Permissions ?? []);
         if (validatedPerms.IsFailure)
         {
-            return Result<RoleDto>.Failure(validatedPerms.Error!.Value);
+            return Result<MutationResultDto>.Failure(validatedPerms.Error!.Value);
         }
 
         role.NameEn = request.NameEn.Trim();
@@ -170,8 +172,8 @@ public sealed partial class RoleService(
             details: new { role.Code, role.NameEn, role.IsActive, Permissions = validatedPerms.Value });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var refreshed = await roleRepository.GetByIdAsync(role.Id, cancellationToken);
-        return Result<RoleDto>.Success(ToDto(refreshed ?? role));
+        return Result<MutationResultDto>.Success(
+            new MutationResultDto(role.Id, role.IsActive ? "Active" : "Inactive", role.Version));
     }
 
     public async Task<Result> DeleteRoleAsync(

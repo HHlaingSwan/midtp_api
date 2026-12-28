@@ -51,5 +51,4 @@ public sealed record UserAssignedRoleDto(
 
 public sealed record UpdateUserRolesRequest(
     IReadOnlyList<Guid> RoleIds,
-    IReadOnlyList<string>? DirectPermissions = null,
     uint? ExpectedVersion = null);

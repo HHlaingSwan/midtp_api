@@ -2,6 +2,7 @@ using Idtp.Entity.Common;
 using Idtp.Entity.Entities;
 using Idtp.Entity.Enums;
 using Idtp.Service.Common.Interfaces;
+using Idtp.Service.Common.Models;
 using Idtp.Service.Dtos;
 using Idtp.Service.Dtos.Organizations;
 using Idtp.Service.Interfaces.Repositories;
@@ -44,7 +45,7 @@ public sealed class ProviderOrganizationService(
             : Result<OrganizationDto>.Success(access.Value!.Organization.ToDto());
     }
 
-    public async Task<Result<OrganizationDto>> UpdateMyOrganizationAsync(
+    public async Task<Result<MutationResultDto>> UpdateMyOrganizationAsync(
         Guid userId,
         Guid organizationId,
         UpdateProviderOrganizationRequest request,
@@ -60,13 +61,13 @@ public sealed class ProviderOrganizationService(
 
         if (access.IsFailure)
         {
-            return Result<OrganizationDto>.Failure(access.Error!.Value);
+            return Result<MutationResultDto>.Failure(access.Error!.Value);
         }
 
         var org = access.Value!.Organization;
         if (ConcurrencyGuard.Check(org, request.ExpectedVersion) is { } conflict)
         {
-            return Result<OrganizationDto>.Failure(conflict);
+            return Result<MutationResultDto>.Failure(conflict);
         }
         org.DisplayNameEn = TrimOrNull(request.DisplayNameEn);
         org.DisplayNameMy = TrimOrNull(request.DisplayNameMy);
@@ -91,10 +92,10 @@ public sealed class ProviderOrganizationService(
         auditService.Record(userId, "organization.updated", "Organization", org.Id.ToString("D"));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<OrganizationDto>.Success(org.ToDto());
+        return Result<MutationResultDto>.Success(new MutationResultDto(org.Id, org.Status.ToString(), org.Version));
     }
 
-    public async Task<Result<OrganizationDto>> UpdateCredentialsAsync(
+    public async Task<Result<MutationResultDto>> UpdateCredentialsAsync(
         Guid userId,
         Guid organizationId,
         UpdateOrganizationCredentialsRequest request,
@@ -110,13 +111,13 @@ public sealed class ProviderOrganizationService(
 
         if (access.IsFailure)
         {
-            return Result<OrganizationDto>.Failure(access.Error!.Value);
+            return Result<MutationResultDto>.Failure(access.Error!.Value);
         }
 
         var org = access.Value!.Organization;
         if (ConcurrencyGuard.Check(org, request.ExpectedVersion) is { } conflict)
         {
-            return Result<OrganizationDto>.Failure(conflict);
+            return Result<MutationResultDto>.Failure(conflict);
         }
         org.LicenseNumber = TrimOrNull(request.LicenseNumber);
         org.CredentialsJson = OrganizationMappings.SerializeJson(request.Credentials);
@@ -125,7 +126,7 @@ public sealed class ProviderOrganizationService(
         auditService.Record(userId, "organization.credentials_updated", "Organization", org.Id.ToString("D"), details: new { Count = request.Credentials.Count });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<OrganizationDto>.Success(org.ToDto());
+        return Result<MutationResultDto>.Success(new MutationResultDto(org.Id, org.Status.ToString(), org.Version));
     }
 
     public async Task<Result<IReadOnlyList<OrganizationMemberDto>>> ListMembersAsync(
@@ -227,7 +228,7 @@ public sealed class ProviderOrganizationService(
         return Result<InviteMemberResponse>.Success(new InviteMemberResponse(member.ToDto(), rawToken));
     }
 
-    public async Task<Result<OrganizationMemberDto>> UpdateMemberAsync(
+    public async Task<Result<MutationResultDto>> UpdateMemberAsync(
         Guid userId,
         Guid organizationId,
         Guid memberId,
@@ -244,25 +245,25 @@ public sealed class ProviderOrganizationService(
 
         if (access.IsFailure)
         {
-            return Result<OrganizationMemberDto>.Failure(access.Error!.Value);
+            return Result<MutationResultDto>.Failure(access.Error!.Value);
         }
 
         var target = await organizationRepository.GetMemberByIdAsync(organizationId, memberId, cancellationToken);
         if (target is null)
         {
-            return Result<OrganizationMemberDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.NotFound("member_not_found", "Organization member was not found."));
         }
 
         if (target.UserId == userId)
         {
-            return Result<OrganizationMemberDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Forbidden("self_member_edit_forbidden", "You cannot modify or revoke your own membership."));
         }
 
         if (target.Role == OrganizationMemberRole.Owner && access.Value!.Member.Role != OrganizationMemberRole.Owner)
         {
-            return Result<OrganizationMemberDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Forbidden("owner_protected", "Only an Owner can modify another Owner's membership."));
         }
 
@@ -270,13 +271,13 @@ public sealed class ProviderOrganizationService(
         {
             if (!Enum.TryParse<OrganizationMemberRole>(request.Role, ignoreCase: true, out var parsedRole))
             {
-                return Result<OrganizationMemberDto>.Failure(
+                return Result<MutationResultDto>.Failure(
                     AppError.Validation("invalid_role", "Role must be Owner, Manager, or Staff."));
             }
 
             if (parsedRole == OrganizationMemberRole.Owner && access.Value!.Member.Role != OrganizationMemberRole.Owner)
             {
-                return Result<OrganizationMemberDto>.Failure(
+                return Result<MutationResultDto>.Failure(
                     AppError.Forbidden("only_owner_can_promote_owner", "Only an Owner can assign the Owner role."));
             }
 
@@ -288,7 +289,7 @@ public sealed class ProviderOrganizationService(
             var permsResult = ValidatePermissions(request.Permissions);
             if (permsResult.IsFailure)
             {
-                return Result<OrganizationMemberDto>.Failure(permsResult.Error!.Value);
+                return Result<MutationResultDto>.Failure(permsResult.Error!.Value);
             }
             target.Permissions = permsResult.Value!;
         }
@@ -298,7 +299,7 @@ public sealed class ProviderOrganizationService(
             if (!Enum.TryParse<OrganizationMemberStatus>(request.Status, ignoreCase: true, out var parsedStatus) ||
                 parsedStatus == OrganizationMemberStatus.Invited)
             {
-                return Result<OrganizationMemberDto>.Failure(
+                return Result<MutationResultDto>.Failure(
                     AppError.Validation("invalid_member_status", "Status must be Active or Revoked."));
             }
             target.Status = parsedStatus;
@@ -308,7 +309,7 @@ public sealed class ProviderOrganizationService(
         auditService.Record(userId, "organization.member_updated", "Organization", organizationId.ToString("D"), details: new { MemberId = memberId, Role = target.Role.ToString(), Status = target.Status.ToString() });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<OrganizationMemberDto>.Success(target.ToDto());
+        return Result<MutationResultDto>.Success(new MutationResultDto(target.Id, target.Status.ToString()));
     }
 
     public async Task<Result<IReadOnlyList<PendingInvitationDto>>> ListMyPendingInvitationsAsync(
@@ -342,27 +343,27 @@ public sealed class ProviderOrganizationService(
         return Result<IReadOnlyList<PendingInvitationDto>>.Success(dtos);
     }
 
-    public async Task<Result<OrganizationMemberDto>> AcceptInvitationAsync(
+    public async Task<Result<MutationResultDto>> AcceptInvitationAsync(
         Guid userId,
         string rawInvitationToken,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(rawInvitationToken))
         {
-            return Result<OrganizationMemberDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("missing_token", "Invitation token is required."));
         }
 
         var user = await userRepository.GetByIdAsync(userId, cancellationToken);
         if (user is null)
         {
-            return Result<OrganizationMemberDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.NotFound("user_not_found", "User account was not found."));
         }
 
         if (user.Audience == UserAudience.InternalStaff)
         {
-            return Result<OrganizationMemberDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Forbidden("staff_cannot_join_business", "Internal platform staff cannot accept business invitations."));
         }
 
@@ -370,14 +371,14 @@ public sealed class ProviderOrganizationService(
         var invite = await organizationRepository.GetPendingInvitationByTokenHashAsync(tokenHash, clock.UtcNow, cancellationToken);
         if (invite is null)
         {
-            return Result<OrganizationMemberDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.NotFound("invitation_invalid", "Invitation token is invalid, expired, or already used."));
         }
 
         if (!string.IsNullOrWhiteSpace(invite.InvitedEmail) &&
             !string.Equals(invite.InvitedEmail, user.Email, StringComparison.OrdinalIgnoreCase))
         {
-            return Result<OrganizationMemberDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Forbidden("invitation_email_mismatch", "This invitation was issued to a different email address."));
         }
 
@@ -395,7 +396,7 @@ public sealed class ProviderOrganizationService(
 
         auditService.Record(user.Id, "organization.invitation_accepted", "Organization", invite.OrganizationId.ToString("D"), actorEmail: user.Email);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result<OrganizationMemberDto>.Success(invite.ToDto());
+        return Result<MutationResultDto>.Success(new MutationResultDto(invite.Id, invite.Status.ToString()));
     }
 
     private static Result<string[]> ValidatePermissions(IReadOnlyList<string> permissions)

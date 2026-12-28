@@ -1,5 +1,6 @@
 using Idtp.Entity.Common;
 using Idtp.Service.Common.Interfaces;
+using Idtp.Service.Common.Models;
 using Idtp.Service.Dtos.AdminUsers;
 
 namespace Idtp.Service.Interfaces.Services;
@@ -18,12 +19,12 @@ public interface IRoleService
         Guid id,
         CancellationToken cancellationToken = default);
 
-    Task<Result<RoleDto>> CreateRoleAsync(
+    Task<Result<MutationResultDto>> CreateRoleAsync(
         ICurrentUser actor,
         CreateRoleRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<RoleDto>> UpdateRoleAsync(
+    Task<Result<MutationResultDto>> UpdateRoleAsync(
         ICurrentUser actor,
         Guid id,
         UpdateRoleRequest request,

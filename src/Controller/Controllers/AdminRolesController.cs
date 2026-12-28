@@ -3,6 +3,7 @@ using Idtp.Controller.Extensions;
 using Idtp.Controller.Filters;
 using Idtp.Entity.Enums;
 using Idtp.Service.Common.Interfaces;
+using Idtp.Service.Common.Models;
 using Idtp.Service.Dtos.AdminUsers;
 using Idtp.Service.Interfaces.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -50,7 +51,7 @@ public sealed class AdminRolesController(
 
     [HttpPost]
     [RequirePermission(PlatformPermissions.RolesManage)]
-    [ProducesResponseType(typeof(RoleDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateRole(
@@ -63,7 +64,7 @@ public sealed class AdminRolesController(
 
     [HttpPut("{id:guid}")]
     [RequirePermission(PlatformPermissions.RolesManage)]
-    [ProducesResponseType(typeof(RoleDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]

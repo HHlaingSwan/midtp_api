@@ -179,8 +179,8 @@ public sealed class CoreArchitectureAndDomainTests
         public Task<bool> HasAnyCatalogListingsAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
             Task.FromResult(false);
 
-        public Task<(IReadOnlyList<Organization> Items, int TotalCount)> ListAdminAsync(StakeholderCategory? category, OrganizationStatus? status, Guid? regionId, string? search, int offset, int limit, CancellationToken cancellationToken = default) =>
-            Task.FromResult<(IReadOnlyList<Organization>, int)>(([], 0));
+        public Task<(IReadOnlyList<Idtp.Service.Dtos.Organizations.OrganizationSummaryDto> Items, int TotalCount)> ListAdminSummariesAsync(StakeholderCategory? category, OrganizationStatus? status, Guid? regionId, string? search, int offset, int limit, CancellationToken cancellationToken = default) =>
+            Task.FromResult<(IReadOnlyList<Idtp.Service.Dtos.Organizations.OrganizationSummaryDto>, int)>(([], 0));
 
         public void Add(Organization organization) { }
         public void Update(Organization organization) { }

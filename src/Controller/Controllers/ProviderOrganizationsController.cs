@@ -1,6 +1,7 @@
 using Idtp.Controller.Extensions;
 using Idtp.Controller.Filters;
 using Idtp.Service.Common.Interfaces;
+using Idtp.Service.Common.Models;
 using Idtp.Service.Dtos.Organizations;
 using Idtp.Service.Interfaces.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -34,7 +35,7 @@ public sealed class ProviderOrganizationsController(
     }
 
     [HttpPatch("{id:guid}")]
-    [ProducesResponseType(typeof(OrganizationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateMyOrganization(
         Guid id,
@@ -51,7 +52,7 @@ public sealed class ProviderOrganizationsController(
     }
 
     [HttpPut("{id:guid}/credentials")]
-    [ProducesResponseType(typeof(OrganizationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateCredentials(
         Guid id,
@@ -96,7 +97,7 @@ public sealed class ProviderOrganizationsController(
     }
 
     [HttpPatch("{id:guid}/members/{memberId:guid}")]
-    [ProducesResponseType(typeof(OrganizationMemberDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -125,7 +126,7 @@ public sealed class ProviderOrganizationsController(
     }
 
     [HttpPost("invitations/{token}/accept")]
-    [ProducesResponseType(typeof(OrganizationMemberDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> AcceptInvitation(string token, CancellationToken cancellationToken)

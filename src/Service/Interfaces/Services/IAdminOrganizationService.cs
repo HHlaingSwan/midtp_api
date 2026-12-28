@@ -7,7 +7,7 @@ namespace Idtp.Service.Interfaces.Services;
 
 public interface IAdminOrganizationService
 {
-    Task<Result<PagedResponse<OrganizationDto>>> ListOrganizationsAsync(
+    Task<Result<PagedResponse<OrganizationSummaryDto>>> ListOrganizationsAsync(
         string? category,
         string? status,
         Guid? regionId,
@@ -19,39 +19,28 @@ public interface IAdminOrganizationService
         Guid organizationId,
         CancellationToken cancellationToken = default);
 
-    Task<Result<OrganizationDto>> CreateOrganizationAsync(
+    Task<Result<MutationResultDto>> CreateOrganizationAsync(
         ICurrentUser actor,
         CreateAdminOrganizationRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<OrganizationDto>> UpdateOrganizationAsync(
+    Task<Result<MutationResultDto>> UpdateOrganizationAsync(
         Guid organizationId,
         UpdateAdminOrganizationRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<OrganizationDto>> UpdateStatusAsync(
+    Task<Result<MutationResultDto>> UpdateStatusAsync(
         ICurrentUser actor,
         Guid organizationId,
         UpdateOrganizationStatusRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<OrganizationDto>> ChangeCategoryAsync(
+    Task<Result<MutationResultDto>> ChangeCategoryAsync(
         Guid organizationId,
         ChangeOrganizationCategoryRequest request,
         CancellationToken cancellationToken = default);
 
     Task<Result<IReadOnlyList<OrganizationMemberDto>>> ListMembersAsync(
         Guid organizationId,
-        CancellationToken cancellationToken = default);
-
-    Task<Result<InviteMemberResponse>> InviteMemberAsync(
-        Guid organizationId,
-        InviteOrganizationMemberRequest request,
-        CancellationToken cancellationToken = default);
-
-    Task<Result<OrganizationMemberDto>> UpdateMemberAsync(
-        Guid organizationId,
-        Guid memberId,
-        UpdateOrganizationMemberRequest request,
         CancellationToken cancellationToken = default);
 }

@@ -1,4 +1,5 @@
 using Idtp.Entity.Common;
+using Idtp.Service.Common.Models;
 using Idtp.Service.Dtos.Organizations;
 
 namespace Idtp.Service.Interfaces.Services;
@@ -14,13 +15,13 @@ public interface IProviderOrganizationService
         Guid organizationId,
         CancellationToken cancellationToken = default);
 
-    Task<Result<OrganizationDto>> UpdateMyOrganizationAsync(
+    Task<Result<MutationResultDto>> UpdateMyOrganizationAsync(
         Guid userId,
         Guid organizationId,
         UpdateProviderOrganizationRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<OrganizationDto>> UpdateCredentialsAsync(
+    Task<Result<MutationResultDto>> UpdateCredentialsAsync(
         Guid userId,
         Guid organizationId,
         UpdateOrganizationCredentialsRequest request,
@@ -37,7 +38,7 @@ public interface IProviderOrganizationService
         InviteOrganizationMemberRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<OrganizationMemberDto>> UpdateMemberAsync(
+    Task<Result<MutationResultDto>> UpdateMemberAsync(
         Guid userId,
         Guid organizationId,
         Guid memberId,
@@ -48,7 +49,7 @@ public interface IProviderOrganizationService
         Guid userId,
         CancellationToken cancellationToken = default);
 
-    Task<Result<OrganizationMemberDto>> AcceptInvitationAsync(
+    Task<Result<MutationResultDto>> AcceptInvitationAsync(
         Guid userId,
         string rawInvitationToken,
         CancellationToken cancellationToken = default);

@@ -19,7 +19,7 @@ public sealed class AdminOrganizationsController(
     ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet]
-    [ProducesResponseType(typeof(PagedResponse<OrganizationDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PagedResponse<OrganizationSummaryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ListOrganizations(
         [FromQuery] string? category,
@@ -52,7 +52,7 @@ public sealed class AdminOrganizationsController(
 
     [HttpPost]
     [Idempotent(Required = true)]
-    [ProducesResponseType(typeof(OrganizationDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateOrganization(
@@ -64,7 +64,7 @@ public sealed class AdminOrganizationsController(
     }
 
     [HttpPatch("{id:guid}")]
-    [ProducesResponseType(typeof(OrganizationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateOrganization(
@@ -77,7 +77,7 @@ public sealed class AdminOrganizationsController(
     }
 
     [HttpPatch("{id:guid}/status")]
-    [ProducesResponseType(typeof(OrganizationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -91,7 +91,7 @@ public sealed class AdminOrganizationsController(
     }
 
     [HttpPut("{id:guid}/category")]
-    [ProducesResponseType(typeof(OrganizationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -111,33 +111,5 @@ public sealed class AdminOrganizationsController(
     {
         var result = await adminOrganizationService.ListMembersAsync(id, cancellationToken);
         return result.ToActionResult(this);
-    }
-
-    [HttpPost("{id:guid}/members/invite")]
-    [ProducesResponseType(typeof(InviteMemberResponse), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> InviteMember(
-        Guid id,
-        [FromBody] InviteOrganizationMemberRequest request,
-        CancellationToken cancellationToken)
-    {
-        var result = await adminOrganizationService.InviteMemberAsync(id, request, cancellationToken);
-        return result.ToCreatedResult(this, created => $"/api/v1/admin/organizations/{id}/members/{created.Member.Id}", "Organization invitation sent successfully.");
-    }
-
-    [HttpPatch("{id:guid}/members/{memberId:guid}")]
-    [ProducesResponseType(typeof(OrganizationMemberDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateMember(
-        Guid id,
-        Guid memberId,
-        [FromBody] UpdateOrganizationMemberRequest request,
-        CancellationToken cancellationToken)
-    {
-        var result = await adminOrganizationService.UpdateMemberAsync(id, memberId, request, cancellationToken);
-        return result.ToActionResult(this, "Organization member updated successfully.");
     }
 }

@@ -50,7 +50,7 @@ public sealed class AdminGeographyController(IAdminGeographyService adminGeograp
     }
 
     [HttpPost("regions")]
-    [ProducesResponseType(typeof(AdminRegionDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateRegion(
@@ -62,7 +62,7 @@ public sealed class AdminGeographyController(IAdminGeographyService adminGeograp
     }
 
     [HttpPut("regions/{id:guid}")]
-    [ProducesResponseType(typeof(AdminRegionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]

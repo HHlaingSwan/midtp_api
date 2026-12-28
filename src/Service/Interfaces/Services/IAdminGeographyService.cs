@@ -19,11 +19,11 @@ public interface IAdminGeographyService
         Guid id,
         CancellationToken cancellationToken = default);
 
-    Task<Result<AdminRegionDto>> CreateRegionAsync(
+    Task<Result<MutationResultDto>> CreateRegionAsync(
         CreateRegionRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<AdminRegionDto>> UpdateRegionAsync(
+    Task<Result<MutationResultDto>> UpdateRegionAsync(
         Guid id,
         UpdateRegionRequest request,
         CancellationToken cancellationToken = default);

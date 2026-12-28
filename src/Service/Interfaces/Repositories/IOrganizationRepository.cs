@@ -1,5 +1,6 @@
 using Idtp.Entity.Entities;
 using Idtp.Entity.Enums;
+using Idtp.Service.Dtos.Organizations;
 
 namespace Idtp.Service.Interfaces.Repositories;
 
@@ -36,7 +37,7 @@ public interface IOrganizationRepository
     Task<bool> HasAnyCatalogListingsAsync(
         Guid organizationId,
         CancellationToken cancellationToken = default);
-    Task<(IReadOnlyList<Organization> Items, int TotalCount)> ListAdminAsync(
+    Task<(IReadOnlyList<OrganizationSummaryDto> Items, int TotalCount)> ListAdminSummariesAsync(
         StakeholderCategory? category,
         OrganizationStatus? status,
         Guid? regionId,

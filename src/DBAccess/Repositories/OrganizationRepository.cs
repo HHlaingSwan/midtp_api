@@ -1,6 +1,7 @@
 using Idtp.DBAccess.Context;
 using Idtp.Entity.Entities;
 using Idtp.Entity.Enums;
+using Idtp.Service.Dtos.Organizations;
 using Idtp.Service.Interfaces.Repositories;
 using Microsoft.EntityFrameworkCore;
 
@@ -108,7 +109,7 @@ internal sealed class OrganizationRepository(AppDbContext dbContext) : IOrganiza
         await dbContext.RetailListings.AnyAsync(x => x.OrganizationId == organizationId, cancellationToken) ||
         await dbContext.EventOrganizerListings.AnyAsync(x => x.OrganizationId == organizationId, cancellationToken);
 
-    public async Task<(IReadOnlyList<Organization> Items, int TotalCount)> ListAdminAsync(
+    public async Task<(IReadOnlyList<OrganizationSummaryDto> Items, int TotalCount)> ListAdminSummariesAsync(
         StakeholderCategory? category,
         OrganizationStatus? status,
         Guid? regionId,
@@ -117,7 +118,7 @@ internal sealed class OrganizationRepository(AppDbContext dbContext) : IOrganiza
         int limit,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Organizations.AsQueryable();
+        var query = dbContext.Organizations.AsNoTracking();
 
         if (category.HasValue)
         {
@@ -150,6 +151,18 @@ internal sealed class OrganizationRepository(AppDbContext dbContext) : IOrganiza
             .OrderByDescending(o => o.CreatedAt)
             .Skip(offset)
             .Take(limit)
+            .Select(o => new OrganizationSummaryDto(
+                o.Id,
+                o.Category.ToString(),
+                o.Status.ToString(),
+                o.LegalNameEn,
+                o.LegalNameMy,
+                o.DisplayNameEn,
+                o.DisplayNameMy,
+                o.RegionId,
+                o.LicenseNumber,
+                o.Version,
+                o.CreatedAt))
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);

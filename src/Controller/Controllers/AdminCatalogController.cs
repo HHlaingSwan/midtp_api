@@ -44,6 +44,19 @@ public sealed class AdminCatalogController(
         return result.ToActionResult(this, "Catalog review decision recorded successfully.");
     }
 
+    [HttpGet("candidates")]
+    [RequirePermission(PlatformPermissions.FeaturedManage)]
+    [ProducesResponseType(typeof(IReadOnlyList<FeaturedCandidateDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ListFeaturedCandidates(
+        [FromQuery(Name = "listing_kind")] string listingKind,
+        [FromQuery] string? search,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminCatalogService.ListFeaturedCandidatesAsync(listingKind, search, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpPut("featured/{listingKind}/{listingId:guid}")]
     [RequirePermission(PlatformPermissions.FeaturedManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -98,7 +111,7 @@ public sealed class AdminCatalogController(
 
     [HttpPost("regional-tips")]
     [RequirePermission(PlatformPermissions.CatalogReview)]
-    [ProducesResponseType(typeof(RegionalTipDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateRegionalTip(
         [FromBody] WriteRegionalTipRequest request,
         CancellationToken cancellationToken)
@@ -109,7 +122,7 @@ public sealed class AdminCatalogController(
 
     [HttpPut("regional-tips/{id:guid}")]
     [RequirePermission(PlatformPermissions.CatalogReview)]
-    [ProducesResponseType(typeof(RegionalTipDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateRegionalTip(
         Guid id,
         [FromBody] WriteRegionalTipRequest request,

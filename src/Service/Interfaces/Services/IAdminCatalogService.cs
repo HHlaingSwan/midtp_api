@@ -16,6 +16,11 @@ public interface IAdminCatalogService
         CatalogReviewDecisionRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<Result<IReadOnlyList<FeaturedCandidateDto>>> ListFeaturedCandidatesAsync(
+        string listingKind,
+        string? search,
+        CancellationToken cancellationToken = default);
+
     Task<Result> SetFeaturedAsync(
         string listingKind,
         Guid listingId,
@@ -34,12 +39,12 @@ public interface IAdminCatalogService
         Guid id,
         CancellationToken cancellationToken = default);
 
-    Task<Result<RegionalTipDto>> CreateRegionalTipAsync(
+    Task<Result<MutationResultDto>> CreateRegionalTipAsync(
         Guid authorUserId,
         WriteRegionalTipRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<Result<RegionalTipDto>> UpdateRegionalTipAsync(
+    Task<Result<MutationResultDto>> UpdateRegionalTipAsync(
         Guid id,
         WriteRegionalTipRequest request,
         CancellationToken cancellationToken = default);

@@ -70,6 +70,15 @@ public sealed record SetFeaturedListingRequest(
     int? FeaturedOrder = null,
     uint? ExpectedVersion = null);
 
+public sealed record FeaturedCandidateDto(
+    Guid Id,
+    string Kind,
+    string NameEn,
+    string NameMy,
+    bool IsFeatured,
+    int? FeaturedOrder,
+    uint Version);
+
 public sealed record PublicCatalogCardDto(
     string ListingKind,
     Guid Id,

@@ -74,7 +74,7 @@ public sealed class AdminUserService(
             : Result<AdminUserDetailDto>.Success(user.ToAdminDetailDto());
     }
 
-    public async Task<Result<AdminUserDetailDto>> CreateStaffUserAsync(
+    public async Task<Result<MutationResultDto>> CreateStaffUserAsync(
         ICurrentUser actor,
         CreateStaffUserRequest request,
         CancellationToken cancellationToken = default)
@@ -84,13 +84,13 @@ public sealed class AdminUserService(
 
         if (!ContactNormalizer.TryNormalizeEmail(request.Email, out var email))
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("invalid_email", "A valid email address is required."));
         }
 
         if (string.IsNullOrEmpty(request.Password) || request.Password.Length < AuthService.MinPasswordLength)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("weak_password", $"Password must be at least {AuthService.MinPasswordLength} characters."));
         }
 
@@ -99,7 +99,7 @@ public sealed class AdminUserService(
         {
             if (!ContactNormalizer.TryNormalizePhone(request.Phone, out var normalizedPhone))
             {
-                return Result<AdminUserDetailDto>.Failure(
+                return Result<MutationResultDto>.Failure(
                     AppError.Validation("invalid_phone", "Phone number must contain 7 to 15 digits."));
             }
             phone = normalizedPhone;
@@ -110,40 +110,34 @@ public sealed class AdminUserService(
         {
             if (!LocaleCode.TryParse(request.Locale, out var parsedLocale))
             {
-                return Result<AdminUserDetailDto>.Failure(
+                return Result<MutationResultDto>.Failure(
                     AppError.Validation("invalid_locale", LocaleCode.ValidationMessage));
             }
             locale = parsedLocale.Value;
         }
 
-        if (request.Permissions is { Count: > 0 })
-        {
-            return Result<AdminUserDetailDto>.Failure(
-                AppError.Validation("direct_permissions_not_allowed", "Direct user permissions are not allowed. Assign permissions by creating and assigning a role."));
-        }
-
         var roleIds = (request.RoleIds ?? []).Distinct().ToArray();
         if (roleIds.Length == 0)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("roles_required", "Assign at least one role to the staff account."));
         }
 
         var rolesCheck = await ValidateRoleAssignmentDelegationAsync(actor, roleIds, cancellationToken);
         if (rolesCheck.IsFailure)
         {
-            return Result<AdminUserDetailDto>.Failure(rolesCheck.Error!.Value);
+            return Result<MutationResultDto>.Failure(rolesCheck.Error!.Value);
         }
 
         if (await userRepository.EmailExistsAsync(email, cancellationToken: cancellationToken))
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Conflict("email_already_exists", "An account with this email already exists."));
         }
 
         if (phone is not null && await userRepository.PhoneExistsAsync(phone, cancellationToken: cancellationToken))
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Conflict("phone_already_exists", "An account with this phone number already exists."));
         }
 
@@ -174,14 +168,13 @@ public sealed class AdminUserService(
                 CreatedAt = clock.UtcNow
             });
         }
-        auditService.Record(actor.UserId, "user.staff_created", "User", user.Id.ToString("D"), details: new { user.Email, RoleIds = roleIds, user.Permissions });
+        auditService.Record(actor.UserId, "user.staff_created", "User", user.Id.ToString("D"), details: new { user.Email, RoleIds = roleIds });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var reloaded = await userRepository.GetByIdAsync(user.Id, cancellationToken);
-        return Result<AdminUserDetailDto>.Success((reloaded ?? user).ToAdminDetailDto());
+        return Result<MutationResultDto>.Success(new MutationResultDto(user.Id, user.Status.ToString(), user.Version));
     }
 
-    public async Task<Result<AdminUserDetailDto>> UpdateUserStatusAsync(
+    public async Task<Result<MutationResultDto>> UpdateUserStatusAsync(
         ICurrentUser actor,
         Guid targetUserId,
         UpdateUserStatusRequest request,
@@ -192,39 +185,39 @@ public sealed class AdminUserService(
 
         if (actor.UserId == targetUserId)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Forbidden("self_status_change_forbidden", "You cannot lock or disable your own account."));
         }
 
         if (!Enum.TryParse<UserStatus>(request.Status, ignoreCase: true, out var targetStatus) ||
             targetStatus is not (UserStatus.Active or UserStatus.Locked or UserStatus.Disabled))
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("invalid_status", "Status must be Active, Locked, or Disabled."));
         }
 
         var user = await userRepository.GetByIdAsync(targetUserId, cancellationToken);
         if (user is null)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.NotFound("user_not_found", "Target user was not found."));
         }
 
         if (ConcurrencyGuard.Check(user, request.ExpectedVersion) is { } conflict)
         {
-            return Result<AdminUserDetailDto>.Failure(conflict);
+            return Result<MutationResultDto>.Failure(conflict);
         }
 
         if (user.IsSuperAdmin)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Forbidden("superadmin_protected", "Superadmin account status cannot be modified via API."));
         }
 
         var now = clock.UtcNow;
         if (targetStatus == UserStatus.Locked && request.LockedUntil is { } until && until <= now)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("invalid_lock_until", "locked_until must be a future UTC timestamp."));
         }
 
@@ -248,63 +241,10 @@ public sealed class AdminUserService(
 
         auditService.Record(actor.UserId, "user.status_updated", "User", user.Id.ToString("D"), details: new { Status = targetStatus.ToString(), user.LockedUntil });
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result<AdminUserDetailDto>.Success(user.ToAdminDetailDto());
+        return Result<MutationResultDto>.Success(new MutationResultDto(user.Id, user.Status.ToString(), user.Version));
     }
 
-    public async Task<Result<AdminUserDetailDto>> UpdateUserPermissionsAsync(
-        ICurrentUser actor,
-        Guid targetUserId,
-        UpdateUserPermissionsRequest request,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(actor);
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (actor.UserId == targetUserId)
-        {
-            return Result<AdminUserDetailDto>.Failure(
-                AppError.Forbidden("self_permission_change_forbidden", "You cannot modify your own platform permissions."));
-        }
-
-        var user = await userRepository.GetByIdAsync(targetUserId, cancellationToken);
-        if (user is null)
-        {
-            return Result<AdminUserDetailDto>.Failure(
-                AppError.NotFound("user_not_found", "Target user was not found."));
-        }
-
-        if (ConcurrencyGuard.Check(user, request.ExpectedVersion) is { } conflict)
-        {
-            return Result<AdminUserDetailDto>.Failure(conflict);
-        }
-
-        if (user.IsSuperAdmin)
-        {
-            return Result<AdminUserDetailDto>.Failure(
-                AppError.Forbidden("superadmin_protected", "Superadmin permissions cannot be modified."));
-        }
-
-        if (user.Audience != UserAudience.InternalStaff && request.Permissions.Count > 0)
-        {
-            return Result<AdminUserDetailDto>.Failure(
-                AppError.Validation("audience_not_staff", "Platform permissions can only be granted to InternalStaff accounts."));
-        }
-
-        var validated = ValidateAndCheckDelegation(actor, request.Permissions);
-        if (validated.IsFailure)
-        {
-            return Result<AdminUserDetailDto>.Failure(validated.Error!.Value);
-        }
-
-        user.Permissions = validated.Value!;
-        userRepository.Update(user);
-        auditService.Record(actor.UserId, "user.permissions_updated", "User", user.Id.ToString("D"), details: new { user.Permissions });
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result<AdminUserDetailDto>.Success(user.ToAdminDetailDto());
-    }
-
-    public async Task<Result<AdminUserDetailDto>> UpdateUserRolesAsync(
+    public async Task<Result<MutationResultDto>> UpdateUserRolesAsync(
         ICurrentUser actor,
         Guid targetUserId,
         UpdateUserRolesRequest request,
@@ -315,49 +255,44 @@ public sealed class AdminUserService(
 
         if (actor.UserId == targetUserId)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Forbidden("self_role_change_forbidden", "You cannot modify your own platform roles."));
         }
 
         var user = await userRepository.GetByIdAsync(targetUserId, cancellationToken);
         if (user is null)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.NotFound("user_not_found", "Target user was not found."));
         }
 
         if (ConcurrencyGuard.Check(user, request.ExpectedVersion) is { } conflict)
         {
-            return Result<AdminUserDetailDto>.Failure(conflict);
+            return Result<MutationResultDto>.Failure(conflict);
         }
 
         if (user.IsSuperAdmin)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Forbidden("superadmin_protected", "Superadmin roles cannot be modified."));
         }
 
         var distinctRoleIds = (request.RoleIds ?? []).Distinct().ToArray();
         if (user.Audience != UserAudience.InternalStaff && distinctRoleIds.Length > 0)
         {
-            return Result<AdminUserDetailDto>.Failure(
+            return Result<MutationResultDto>.Failure(
                 AppError.Validation("audience_not_staff", "Platform roles can only be assigned to InternalStaff accounts."));
         }
 
         var rolesCheck = await ValidateRoleAssignmentDelegationAsync(actor, distinctRoleIds, cancellationToken);
         if (rolesCheck.IsFailure)
         {
-            return Result<AdminUserDetailDto>.Failure(rolesCheck.Error!.Value);
+            return Result<MutationResultDto>.Failure(rolesCheck.Error!.Value);
         }
 
-        if (request.DirectPermissions is not null)
+        if (user.Permissions.Length > 0)
         {
-            var directCheck = ValidateAndCheckDelegation(actor, request.DirectPermissions);
-            if (directCheck.IsFailure)
-            {
-                return Result<AdminUserDetailDto>.Failure(directCheck.Error!.Value);
-            }
-            user.Permissions = directCheck.Value!;
+            user.Permissions = [];
             userRepository.Update(user);
         }
 
@@ -373,11 +308,10 @@ public sealed class AdminUserService(
             "user.roles_updated",
             "User",
             user.Id.ToString("D"),
-            details: new { RoleIds = distinctRoleIds, DirectPermissions = user.Permissions });
+            details: new { RoleIds = distinctRoleIds });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var refreshed = await userRepository.GetByIdAsync(user.Id, cancellationToken);
-        return Result<AdminUserDetailDto>.Success((refreshed ?? user).ToAdminDetailDto());
+        return Result<MutationResultDto>.Success(new MutationResultDto(user.Id, user.Status.ToString(), user.Version));
     }
 
     private async Task<Result> ValidateRoleAssignmentDelegationAsync(
@@ -415,39 +349,5 @@ public sealed class AdminUserService(
         }
 
         return Result.Success();
-    }
-
-    public IReadOnlyList<PermissionDefinitionDto> GetAvailablePermissions() =>
-        PlatformPermissions.All
-            .Select(p => new PermissionDefinitionDto(p.Code, p.Name, p.Description))
-            .ToArray();
-
-    private static Result<string[]> ValidateAndCheckDelegation(
-        ICurrentUser actor,
-        IReadOnlyList<string> requestedPermissions)
-    {
-        var distinct = requestedPermissions
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Select(p => p.Trim())
-            .Distinct(StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        foreach (var code in distinct)
-        {
-            if (!PlatformPermissions.IsValid(code))
-            {
-                return Result<string[]>.Failure(
-                    AppError.Validation("unknown_permission", $"Unknown platform permission '{code}'."));
-            }
-
-            if (!actor.IsSuperAdmin && !actor.HasPermission(code))
-            {
-                return Result<string[]>.Failure(
-                    AppError.Forbidden("permission_delegation_denied", $"You cannot grant permission '{code}' that you do not hold."));
-            }
-        }
-
-        return Result<string[]>.Success(distinct);
     }
 }

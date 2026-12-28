@@ -82,7 +82,7 @@ public static class UserMappings
             Status: user.Status.ToString(),
             IsSuperAdmin: user.IsSuperAdmin,
             Roles: MapAssignedRoles(user),
-            Permissions: user.GetEffectivePermissions(),
+            PermissionCount: user.GetEffectivePermissions().Length,
             Locale: user.Locale,
             LastLoginAt: user.LastLoginAt,
             CreatedAt: user.CreatedAt);
@@ -102,7 +102,6 @@ public static class UserMappings
             IsSuperAdmin: user.IsSuperAdmin,
             Roles: MapAssignedRoles(user),
             Permissions: user.GetEffectivePermissions(),
-            DirectPermissions: user.Permissions,
             EmailVerified: user.EmailVerified,
             PhoneVerified: user.PhoneVerified,
             Locale: user.Locale,
