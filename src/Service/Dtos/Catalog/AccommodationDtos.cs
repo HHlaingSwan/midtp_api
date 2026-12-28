@@ -6,6 +6,7 @@ public sealed record RoomTypeDto(
     Guid Id,
     Guid PropertyId,
     string Status,
+    string? RoomCategory,
     string NameEn,
     string NameMy,
     string? DescriptionEn,
@@ -40,7 +41,8 @@ public sealed record WriteRoomTypeRequest(
     IReadOnlyList<string>? Amenities = null,
     IReadOnlyList<Guid>? GalleryMediaIds = null,
     string Status = "Published",
-    uint? ExpectedVersion = null);
+    uint? ExpectedVersion = null,
+    string? RoomCategory = null);
 
 public sealed record PropertyDto(
     Guid Id,
@@ -52,6 +54,8 @@ public sealed record PropertyDto(
     int? FeaturedOrder,
     string NameEn,
     string NameMy,
+    string? ShortTeaserEn,
+    string? ShortTeaserMy,
     string? DescriptionEn,
     string? DescriptionMy,
     string PropertyType,
@@ -74,8 +78,13 @@ public sealed record PropertyDto(
     IReadOnlyList<string> PaymentMethods,
     string? HouseRulesEn,
     string? HouseRulesMy,
+    Guid? LogoMediaId,
     Guid? CoverMediaId,
     IReadOnlyList<Guid> GalleryMediaIds,
+    string? LicenseNumber,
+    DateOnly? LicenseExpiryDate,
+    string? BusinessRegistrationNo,
+    Guid? LicenseMediaId,
     string? ReviewNote,
     DateTimeOffset? SubmittedAt,
     DateTimeOffset? PublishedAt,
@@ -113,4 +122,11 @@ public sealed record WritePropertyRequest(
     string? HouseRulesMy = null,
     Guid? CoverMediaId = null,
     IReadOnlyList<Guid>? GalleryMediaIds = null,
-    uint? ExpectedVersion = null);
+    uint? ExpectedVersion = null,
+    string? ShortTeaserEn = null,
+    string? ShortTeaserMy = null,
+    Guid? LogoMediaId = null,
+    string? LicenseNumber = null,
+    DateOnly? LicenseExpiryDate = null,
+    string? BusinessRegistrationNo = null,
+    Guid? LicenseMediaId = null);

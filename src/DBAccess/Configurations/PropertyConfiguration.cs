@@ -22,6 +22,8 @@ internal sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
 
         builder.Property(p => p.NameEn).HasColumnName("name_en").HasMaxLength(250).IsRequired();
         builder.Property(p => p.NameMy).HasColumnName("name_my").HasMaxLength(250).IsRequired();
+        builder.Property(p => p.ShortTeaserEn).HasColumnName("short_teaser_en").HasMaxLength(250);
+        builder.Property(p => p.ShortTeaserMy).HasColumnName("short_teaser_my").HasMaxLength(250);
         builder.Property(p => p.DescriptionEn).HasColumnName("description_en");
         builder.Property(p => p.DescriptionMy).HasColumnName("description_my");
 
@@ -48,8 +50,14 @@ internal sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
         builder.Property(p => p.HouseRulesEn).HasColumnName("house_rules_en");
         builder.Property(p => p.HouseRulesMy).HasColumnName("house_rules_my");
 
+        builder.Property(p => p.LogoMediaId).HasColumnName("logo_media_id");
         builder.Property(p => p.CoverMediaId).HasColumnName("cover_media_id");
         builder.Property(p => p.GalleryMediaIds).HasColumnName("gallery_media_ids").HasColumnType("uuid[]");
+
+        builder.Property(p => p.LicenseNumber).HasColumnName("license_number").HasMaxLength(120);
+        builder.Property(p => p.LicenseExpiryDate).HasColumnName("license_expiry_date");
+        builder.Property(p => p.BusinessRegistrationNo).HasColumnName("business_registration_no").HasMaxLength(120);
+        builder.Property(p => p.LicenseMediaId).HasColumnName("license_media_id");
 
         builder.Property(p => p.ReviewNote).HasColumnName("review_note").HasMaxLength(1000);
         builder.Property(p => p.SubmittedAt).HasColumnName("submitted_at");

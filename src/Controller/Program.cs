@@ -2,6 +2,8 @@ using Idtp.Controller.Extensions;
 using Idtp.DBAccess;
 using Idtp.Service;
 
+DotEnvLoader.Load();
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.AddSerilogLogging();

@@ -205,6 +205,7 @@ public sealed class MediaService(
             return authCheck;
         }
 
+        await mediaRepository.DetachReferencesAsync(mediaId, cancellationToken);
         mediaRepository.Remove(media);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

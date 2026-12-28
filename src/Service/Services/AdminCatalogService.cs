@@ -82,6 +82,20 @@ public sealed class AdminCatalogService(
         return Result<IReadOnlyList<CatalogReviewQueueItemDto>>.Success(ordered);
     }
 
+    public async Task<Result<PropertyDto>> GetHotelForReviewAsync(
+        Guid listingId,
+        CancellationToken cancellationToken = default)
+    {
+        var property = await hotelRepository.GetPropertyByIdAsync(listingId, includeRooms: true, cancellationToken);
+        if (property is null)
+        {
+            return Result<PropertyDto>.Failure(
+                AppError.NotFound("hotel_not_found", "Hotel property was not found."));
+        }
+
+        return Result<PropertyDto>.Success(property.ToDto());
+    }
+
     public async Task<Result> ReviewListingAsync(
         string listingKind,
         Guid listingId,

@@ -21,6 +21,8 @@ public sealed class Property : ICatalogListing
 
     public required string NameEn { get; set; }
     public required string NameMy { get; set; }
+    public string? ShortTeaserEn { get; set; }
+    public string? ShortTeaserMy { get; set; }
     public string? DescriptionEn { get; set; }
     public string? DescriptionMy { get; set; }
 
@@ -47,8 +49,15 @@ public sealed class Property : ICatalogListing
     public string? HouseRulesEn { get; set; }
     public string? HouseRulesMy { get; set; }
 
+    public Guid? LogoMediaId { get; set; }
     public Guid? CoverMediaId { get; set; }
     public Guid[] GalleryMediaIds { get; set; } = [];
+
+    // Optional per-property license/DICA metadata (falls back to Organization when null)
+    public string? LicenseNumber { get; set; }
+    public DateOnly? LicenseExpiryDate { get; set; }
+    public string? BusinessRegistrationNo { get; set; }
+    public Guid? LicenseMediaId { get; set; }
 
     public string? ReviewNote { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }

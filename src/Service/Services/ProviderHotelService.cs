@@ -183,6 +183,12 @@ public sealed class ProviderHotelService(
             return Result<PropertyDto>.Failure(AppError.NotFound("hotel_not_found", "Hotel property was not found."));
         }
 
+        var readinessError = ValidateSubmissionReadiness(property);
+        if (readinessError.IsFailure)
+        {
+            return Result<PropertyDto>.Failure(readinessError.Error!.Value);
+        }
+
         var transition = CatalogWorkflow.SubmitForReview(property, clock.UtcNow);
         if (transition.IsFailure)
         {
@@ -276,6 +282,7 @@ public sealed class ProviderHotelService(
             Id = Guid.NewGuid(),
             PropertyId = propertyId,
             Status = roomStatus,
+            RoomCategory = CatalogWorkflow.TrimOrNull(request.RoomCategory),
             NameEn = request.NameEn.Trim(),
             NameMy = request.NameMy.Trim(),
             DescriptionEn = CatalogWorkflow.TrimOrNull(request.DescriptionEn),
@@ -349,6 +356,7 @@ public sealed class ProviderHotelService(
         }
 
         room.Status = roomStatus;
+        room.RoomCategory = CatalogWorkflow.TrimOrNull(request.RoomCategory);
         room.NameEn = request.NameEn.Trim();
         room.NameMy = request.NameMy.Trim();
         room.DescriptionEn = CatalogWorkflow.TrimOrNull(request.DescriptionEn);
@@ -439,6 +447,37 @@ public sealed class ProviderHotelService(
             return Result.Failure(AppError.Validation("invalid_star_rating", "star_rating must be between 1 and 5."));
         }
 
+        if ((request.ShortTeaserEn?.Trim().Length ?? 0) > 250 || (request.ShortTeaserMy?.Trim().Length ?? 0) > 250)
+        {
+            return Result.Failure(AppError.Validation("teaser_too_long", "Short teaser must be 250 characters or fewer."));
+        }
+
+        return Result.Success();
+    }
+
+    private static Result ValidateSubmissionReadiness(Property property)
+    {
+        if (!property.CoverMediaId.HasValue)
+        {
+            return Result.Failure(AppError.Validation("cover_photo_required", "A cover photo is required before submitting for review."));
+        }
+
+        if (property.GalleryMediaIds.Length < 5)
+        {
+            return Result.Failure(AppError.Validation("gallery_photos_minimum", "At least 5 exterior & facilities gallery photos are required before submitting."));
+        }
+
+        if (property.RoomTypes.Count == 0)
+        {
+            return Result.Failure(AppError.Validation("room_type_required", "At least one room type is required before submitting."));
+        }
+
+        var incompleteRoom = property.RoomTypes.FirstOrDefault(r => r.GalleryMediaIds.Length < 3);
+        if (incompleteRoom is not null)
+        {
+            return Result.Failure(AppError.Validation("room_photos_minimum", $"Room type '{incompleteRoom.NameEn}' must have at least 3 room photos before submitting."));
+        }
+
         return Result.Success();
     }
 
@@ -473,6 +512,8 @@ public sealed class ProviderHotelService(
     {
         property.RegionId = request.RegionId;
         property.TownshipId = request.TownshipId;
+        property.ShortTeaserEn = CatalogWorkflow.TrimOrNull(request.ShortTeaserEn);
+        property.ShortTeaserMy = CatalogWorkflow.TrimOrNull(request.ShortTeaserMy);
         property.DescriptionEn = CatalogWorkflow.TrimOrNull(request.DescriptionEn);
         property.DescriptionMy = CatalogWorkflow.TrimOrNull(request.DescriptionMy);
         property.PropertyType = propertyType;
@@ -495,7 +536,12 @@ public sealed class ProviderHotelService(
         property.PaymentMethods = CatalogWorkflow.CleanStrings(request.PaymentMethods);
         property.HouseRulesEn = CatalogWorkflow.TrimOrNull(request.HouseRulesEn);
         property.HouseRulesMy = CatalogWorkflow.TrimOrNull(request.HouseRulesMy);
+        property.LogoMediaId = request.LogoMediaId;
         property.CoverMediaId = request.CoverMediaId;
         property.GalleryMediaIds = CatalogWorkflow.CleanGuids(request.GalleryMediaIds);
+        property.LicenseNumber = CatalogWorkflow.TrimOrNull(request.LicenseNumber);
+        property.LicenseExpiryDate = request.LicenseExpiryDate;
+        property.BusinessRegistrationNo = CatalogWorkflow.TrimOrNull(request.BusinessRegistrationNo);
+        property.LicenseMediaId = request.LicenseMediaId;
     }
 }

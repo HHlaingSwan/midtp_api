@@ -255,6 +255,85 @@ namespace Idtp.DBAccess.Migrations
                     b.ToTable("bookings", (string)null);
                 });
 
+            modelBuilder.Entity("Idtp.Entity.Entities.CatalogOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("option_group");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_en");
+
+                    b.Property<string>("NameMy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_my");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("SubGroup")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sub_group");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("Group", "Code")
+                        .IsUnique()
+                        .HasFilter("organization_id IS NULL");
+
+                    b.HasIndex("Group", "Code", "OrganizationId")
+                        .IsUnique()
+                        .HasFilter("organization_id IS NOT NULL");
+
+                    b.HasIndex("Group", "OrganizationId", "IsActive", "SortOrder");
+
+                    b.ToTable("catalog_options", (string)null);
+                });
+
             modelBuilder.Entity("Idtp.Entity.Entities.DiningListing", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1772,6 +1851,11 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("built_year");
 
+                    b.Property<string>("BusinessRegistrationNo")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("business_registration_no");
+
                     b.Property<string>("CancellationPolicy")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -1832,6 +1916,23 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("latitude");
 
+                    b.Property<DateOnly?>("LicenseExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("license_expiry_date");
+
+                    b.Property<Guid?>("LicenseMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("license_media_id");
+
+                    b.Property<string>("LicenseNumber")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("license_number");
+
+                    b.Property<Guid?>("LogoMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_media_id");
+
                     b.Property<decimal?>("Longitude")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
@@ -1885,6 +1986,16 @@ namespace Idtp.DBAccess.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("review_note");
+
+                    b.Property<string>("ShortTeaserEn")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("short_teaser_en");
+
+                    b.Property<string>("ShortTeaserMy")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("short_teaser_my");
 
                     b.Property<string>("SocialLinksJson")
                         .HasColumnType("jsonb")
@@ -2425,6 +2536,11 @@ namespace Idtp.DBAccess.Migrations
                     b.Property<Guid>("PropertyId")
                         .HasColumnType("uuid")
                         .HasColumnName("property_id");
+
+                    b.Property<string>("RoomCategory")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("room_category");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3192,6 +3308,16 @@ namespace Idtp.DBAccess.Migrations
                     b.Navigation("Region");
 
                     b.Navigation("TravelerUser");
+                });
+
+            modelBuilder.Entity("Idtp.Entity.Entities.CatalogOption", b =>
+                {
+                    b.HasOne("Idtp.Entity.Entities.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Organization");
                 });
 
             modelBuilder.Entity("Idtp.Entity.Entities.DiningListing", b =>

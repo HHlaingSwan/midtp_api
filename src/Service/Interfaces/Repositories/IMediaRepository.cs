@@ -8,4 +8,5 @@ public interface IMediaRepository
     Task<IReadOnlyList<MediaFile>> ListByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default);
     void Add(MediaFile mediaFile);
     void Remove(MediaFile mediaFile);
+    Task DetachReferencesAsync(Guid mediaId, CancellationToken cancellationToken = default);
 }

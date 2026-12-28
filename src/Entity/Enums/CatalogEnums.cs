@@ -26,7 +26,9 @@ public enum AccommodationType
     Guesthouse = 2,
     Hostel = 3,
     EcoLodge = 4,
-    ServicedApartment = 5
+    ServicedApartment = 5,
+    BoutiqueHotel = 6,
+    Glamping = 7
 }
 
 public enum TourPriceBasis

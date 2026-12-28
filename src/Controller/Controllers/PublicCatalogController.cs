@@ -10,8 +10,16 @@ namespace Idtp.Controller.Controllers;
 [ApiController]
 [AllowAnonymous]
 [Route("api/v1/catalog")]
-public sealed class PublicCatalogController(IPublicCatalogService catalogService) : ControllerBase
+public sealed class PublicCatalogController(
+    IPublicCatalogService catalogService,
+    ICatalogOptionService catalogOptionService) : ControllerBase
 {
+    [HttpGet("options")]
+    [ProducesResponseType(typeof(IReadOnlyList<CatalogOptionDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListOptions(
+        [FromQuery] string? group,
+        CancellationToken cancellationToken) =>
+        (await catalogOptionService.ListPlatformOptionsAsync(group, includeInactive: false, cancellationToken)).ToActionResult(this);
     [HttpGet("featured")]
     [ProducesResponseType(typeof(IReadOnlyList<PublicCatalogCardDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListFeatured(

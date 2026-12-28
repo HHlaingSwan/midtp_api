@@ -49,6 +49,7 @@ internal static class WebApplicationPipelineExtensions
 
     public static async Task SeedInitialDataAsync(this WebApplication app)
     {
+        await CatalogOptionSeeder.SeedAsync(app.Services);
         await RbacSeeder.SeedAsync(app.Services);
         await SuperAdminSeeder.SeedIfConfiguredAsync(app.Services);
         await GeographySeeder.SeedIfEmptyAsync(app.Services);

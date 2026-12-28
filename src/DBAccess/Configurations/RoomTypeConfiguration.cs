@@ -14,6 +14,7 @@ internal sealed class RoomTypeConfiguration : IEntityTypeConfiguration<RoomType>
         builder.Property(r => r.Id).HasColumnName("id");
         builder.Property(r => r.PropertyId).HasColumnName("property_id");
         builder.Property(r => r.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(32);
+        builder.Property(r => r.RoomCategory).HasColumnName("room_category").HasMaxLength(120);
 
         builder.Property(r => r.NameEn).HasColumnName("name_en").HasMaxLength(200).IsRequired();
         builder.Property(r => r.NameMy).HasColumnName("name_my").HasMaxLength(200).IsRequired();

@@ -10,6 +10,10 @@ public interface IAdminCatalogService
         string? listingKind,
         CancellationToken cancellationToken = default);
 
+    Task<Result<PropertyDto>> GetHotelForReviewAsync(
+        Guid listingId,
+        CancellationToken cancellationToken = default);
+
     Task<Result> ReviewListingAsync(
         string listingKind,
         Guid listingId,

@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<IProviderOrganizationService, ProviderOrganizationService>();
         services.AddScoped<IAdminOrganizationService, AdminOrganizationService>();
         services.AddScoped<IMediaService, MediaService>();
+        services.AddScoped<ICatalogOptionService, CatalogOptionService>();
         services.AddScoped<IProviderHotelService, ProviderHotelService>();
         services.AddScoped<IProviderTourService, ProviderTourService>();
         services.AddScoped<IProviderGuideService, ProviderGuideService>();

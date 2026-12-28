@@ -20,6 +20,7 @@ internal sealed class AppDbContext(
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<OrganizationMember> OrganizationMembers => Set<OrganizationMember>();
     public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
+    public DbSet<CatalogOption> CatalogOptions => Set<CatalogOption>();
     public DbSet<Property> Properties => Set<Property>();
     public DbSet<RoomType> RoomTypes => Set<RoomType>();
     public DbSet<TourOperatorProfile> TourOperatorProfiles => Set<TourOperatorProfile>();

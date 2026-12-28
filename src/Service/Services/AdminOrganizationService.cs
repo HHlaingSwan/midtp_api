@@ -107,12 +107,6 @@ public sealed class AdminOrganizationService(
                 AppError.Validation("invalid_year_established", $"A valid year established between 1800 and {now.Year + 1} is required."));
         }
 
-        if (request.RegionId == Guid.Empty || request.TownshipId == Guid.Empty)
-        {
-            return Result<MutationResultDto>.Failure(
-                AppError.Validation("missing_location", "State/Region and Township are required."));
-        }
-
         if (string.IsNullOrWhiteSpace(request.OwnerEmail))
         {
             return Result<MutationResultDto>.Failure(
@@ -177,8 +171,6 @@ public sealed class AdminOrganizationService(
             LegalNameEn = request.LegalNameEn.Trim(),
             LegalNameMy = request.LegalNameMy.Trim(),
             YearEstablished = request.YearEstablished,
-            RegionId = request.RegionId,
-            TownshipId = request.TownshipId,
             LicenseNumber = request.LicenseNumber.Trim(),
             CreatedByUserId = actor.UserId,
             ApprovedByUserId = request.VerifyImmediately ? actor.UserId : null,

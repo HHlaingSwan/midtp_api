@@ -11,6 +11,7 @@ public sealed class RoomType : IAuditableEntity, IVersionedEntity
     public Property? Property { get; set; }
 
     public ListingStatus Status { get; set; } = ListingStatus.Published;
+    public string? RoomCategory { get; set; }
     public required string NameEn { get; set; }
     public required string NameMy { get; set; }
     public string? DescriptionEn { get; set; }

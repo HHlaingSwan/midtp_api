@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<INationalityRepository, NationalityRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<IMediaRepository, MediaRepository>();
+        services.AddScoped<ICatalogOptionRepository, CatalogOptionRepository>();
         services.AddScoped<IHotelRepository, HotelRepository>();
         services.AddScoped<ITourRepository, TourRepository>();
         services.AddScoped<IGuideRepository, GuideRepository>();

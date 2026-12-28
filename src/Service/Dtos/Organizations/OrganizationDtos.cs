@@ -111,8 +111,6 @@ public sealed record CreateAdminOrganizationRequest(
     string LegalNameMy,
     string LicenseNumber,
     short YearEstablished,
-    Guid RegionId,
-    Guid TownshipId,
     string OwnerEmail,
     string OwnerDisplayName,
     string? OwnerPassword = null,
