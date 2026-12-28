@@ -11,6 +11,7 @@ namespace Idtp.Service.Services;
 
 public sealed class ProviderHotelService(
     IHotelRepository hotelRepository,
+    IOrganizationRepository organizationRepository,
     IOrganizationAccessGuard accessGuard,
     IAuditService auditService,
     ICacheService cacheService,
@@ -83,6 +84,16 @@ public sealed class ProviderHotelService(
             return Result<PropertyDto>.Failure(access.Error!.Value);
         }
 
+        var existingProps = await hotelRepository.ListByOrganizationAsync(organizationId, cancellationToken);
+        if (existingProps.Count > 0)
+        {
+            return Result<PropertyDto>.Failure(
+                AppError.Conflict(
+                    "single_property_per_org",
+                    "This business account already has its registered property. To list another hotel, please register a separate business account."));
+        }
+
+        var org = await organizationRepository.GetByIdAsync(organizationId, cancellationToken);
         var validation = ValidatePropertyInput(request, out var propertyType);
         if (validation.IsFailure)
         {
@@ -99,7 +110,7 @@ public sealed class ProviderHotelService(
             CreatedAt = clock.UtcNow
         };
 
-        ApplyPropertyFields(property, request, propertyType);
+        ApplyPropertyFields(property, request, propertyType, org);
         hotelRepository.AddProperty(property);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -144,9 +155,11 @@ public sealed class ProviderHotelService(
             return Result<PropertyDto>.Failure(conflict);
         }
 
+        var org = await organizationRepository.GetByIdAsync(organizationId, cancellationToken);
+
         property.NameEn = request.NameEn.Trim();
         property.NameMy = request.NameMy.Trim();
-        ApplyPropertyFields(property, request, propertyType);
+        ApplyPropertyFields(property, request, propertyType, org);
 
         hotelRepository.UpdateProperty(property);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -508,10 +521,17 @@ public sealed class ProviderHotelService(
         return Result.Success();
     }
 
-    private static void ApplyPropertyFields(Property property, WritePropertyRequest request, AccommodationType propertyType)
+    private static void ApplyPropertyFields(
+        Property property,
+        WritePropertyRequest request,
+        AccommodationType propertyType,
+        Organization? organization = null)
     {
-        property.RegionId = request.RegionId;
-        property.TownshipId = request.TownshipId;
+        // Official State/Region & Township are governed by the Business Account registration when set
+        property.RegionId = organization?.RegionId ?? request.RegionId;
+        property.TownshipId = organization?.RegionId is not null
+            ? organization.TownshipId
+            : request.TownshipId;
         property.ShortTeaserEn = CatalogWorkflow.TrimOrNull(request.ShortTeaserEn);
         property.ShortTeaserMy = CatalogWorkflow.TrimOrNull(request.ShortTeaserMy);
         property.DescriptionEn = CatalogWorkflow.TrimOrNull(request.DescriptionEn);

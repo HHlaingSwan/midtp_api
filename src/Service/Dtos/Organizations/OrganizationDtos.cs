@@ -114,7 +114,9 @@ public sealed record CreateAdminOrganizationRequest(
     string OwnerEmail,
     string OwnerDisplayName,
     string? OwnerPassword = null,
-    bool VerifyImmediately = false);
+    bool VerifyImmediately = false,
+    Guid? RegionId = null,
+    Guid? TownshipId = null);
 
 public sealed record UpdateAdminOrganizationRequest(
     string LegalNameEn,

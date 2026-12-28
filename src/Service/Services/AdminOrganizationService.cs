@@ -12,6 +12,7 @@ namespace Idtp.Service.Services;
 
 public sealed class AdminOrganizationService(
     IOrganizationRepository organizationRepository,
+    IHotelRepository hotelRepository,
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
     IAuditService auditService,
@@ -171,6 +172,8 @@ public sealed class AdminOrganizationService(
             LegalNameEn = request.LegalNameEn.Trim(),
             LegalNameMy = request.LegalNameMy.Trim(),
             YearEstablished = request.YearEstablished,
+            RegionId = request.RegionId,
+            TownshipId = request.TownshipId,
             LicenseNumber = request.LicenseNumber.Trim(),
             CreatedByUserId = actor.UserId,
             ApprovedByUserId = request.VerifyImmediately ? actor.UserId : null,
@@ -190,6 +193,25 @@ public sealed class AdminOrganizationService(
             Status = OrganizationMemberStatus.Active,
             CreatedAt = now
         });
+
+        // 1 Business Account = 1 Property: auto-provision the single initial draft Property for Accommodation orgs
+        if (category == StakeholderCategory.Accommodation)
+        {
+            hotelRepository.AddProperty(new Property
+            {
+                Id = Guid.NewGuid(),
+                OrganizationId = org.Id,
+                RegionId = org.RegionId,
+                TownshipId = org.TownshipId,
+                Status = ListingStatus.Draft,
+                PropertyType = AccommodationType.Hotel,
+                NameEn = org.LegalNameEn,
+                NameMy = org.LegalNameMy,
+                BuiltYear = org.YearEstablished,
+                LicenseNumber = org.LicenseNumber,
+                CreatedAt = now
+            });
+        }
 
         auditService.Record(actor.UserId, "organization.created", "Organization", org.Id.ToString("D"), details: new { Category = org.Category.ToString(), Status = org.Status.ToString() });
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -232,6 +254,23 @@ public sealed class AdminOrganizationService(
         org.LicenseNumber = TrimOrNull(request.LicenseNumber);
 
         organizationRepository.Update(org);
+
+        // Keep the single Accommodation property's official registration location synced with the Business Account
+        if (org.Category == StakeholderCategory.Accommodation)
+        {
+            var props = await hotelRepository.ListByOrganizationAsync(org.Id, cancellationToken);
+            foreach (var prop in props)
+            {
+                prop.RegionId = org.RegionId ?? prop.RegionId;
+                prop.TownshipId = org.TownshipId ?? prop.TownshipId;
+                if (!string.IsNullOrWhiteSpace(org.LicenseNumber) && string.IsNullOrWhiteSpace(prop.LicenseNumber))
+                {
+                    prop.LicenseNumber = org.LicenseNumber;
+                }
+                hotelRepository.UpdateProperty(prop);
+            }
+        }
+
         auditService.Record(currentUser.UserId, "organization.updated", "Organization", org.Id.ToString("D"));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
