@@ -22,6 +22,19 @@ public interface IBookingRepository
         int limit,
         CancellationToken cancellationToken = default);
     Task<int> ExpireOverduePendingAsync(DateTimeOffset now, CancellationToken cancellationToken = default);
+    Task<int> GetConfirmedRoomUnitsOverlapAsync(
+        Guid propertyId,
+        Guid roomTypeId,
+        DateOnly startDate,
+        DateOnly endDate,
+        Guid? excludeBookingId = null,
+        CancellationToken cancellationToken = default);
+    Task<bool> HasConfirmedGuideOverlapAsync(
+        Guid guideId,
+        DateOnly startDate,
+        DateOnly endDate,
+        Guid? excludeBookingId = null,
+        CancellationToken cancellationToken = default);
 
     void Add(Booking booking);
     void Update(Booking booking);

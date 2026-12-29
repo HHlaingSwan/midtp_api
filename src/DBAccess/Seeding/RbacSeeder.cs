@@ -29,13 +29,13 @@ public static class RbacSeeder
             .ToHashSet(StringComparer.Ordinal);
 
         var sortOrder = 1;
-        var addedPermissions = 0;
+        var permissionsToAdd = new List<Permission>();
 
         foreach (var p in PlatformPermissions.All)
         {
             if (!existingPermCodes.Contains(p.Code))
             {
-                db.Permissions.Add(new Permission
+                permissionsToAdd.Add(new Permission
                 {
                     Code = p.Code,
                     Scope = PermissionScopes.Platform,
@@ -46,7 +46,6 @@ public static class RbacSeeder
                     SortOrder = sortOrder,
                     CreatedAt = now
                 });
-                addedPermissions++;
             }
             sortOrder++;
         }
@@ -65,7 +64,7 @@ public static class RbacSeeder
         {
             if (!existingPermCodes.Contains(op.Code))
             {
-                db.Permissions.Add(new Permission
+                permissionsToAdd.Add(new Permission
                 {
                     Code = op.Code,
                     Scope = PermissionScopes.Organization,
@@ -76,15 +75,17 @@ public static class RbacSeeder
                     SortOrder = sortOrder,
                     CreatedAt = now
                 });
-                addedPermissions++;
             }
             sortOrder++;
         }
 
-        if (addedPermissions > 0)
+        if (permissionsToAdd.Count > 0)
         {
+            await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+            db.Permissions.AddRange(permissionsToAdd);
             await db.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Seeded {Count} RBAC permission definitions.", addedPermissions);
+            await tx.CommitAsync(cancellationToken);
+            logger.LogInformation("Seeded {Count} RBAC permission definitions.", permissionsToAdd.Count);
         }
 
         if (await db.Roles.AnyAsync(cancellationToken))
@@ -128,10 +129,13 @@ public static class RbacSeeder
             )
         ];
 
+        var rolesToAdd = new List<Role>(defaultRoles.Length);
+        var rolePermsToAdd = new List<RolePermission>();
+
         foreach (var def in defaultRoles)
         {
             var roleId = Guid.NewGuid();
-            db.Roles.Add(new Role
+            rolesToAdd.Add(new Role
             {
                 Id = roleId,
                 Code = def.Code,
@@ -147,7 +151,7 @@ public static class RbacSeeder
 
             foreach (var permCode in def.Perms)
             {
-                db.RolePermissions.Add(new RolePermission
+                rolePermsToAdd.Add(new RolePermission
                 {
                     RoleId = roleId,
                     PermissionCode = permCode
@@ -155,7 +159,13 @@ public static class RbacSeeder
             }
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        await using (var roleTx = await db.Database.BeginTransactionAsync(cancellationToken))
+        {
+            db.Roles.AddRange(rolesToAdd);
+            db.RolePermissions.AddRange(rolePermsToAdd);
+            await db.SaveChangesAsync(cancellationToken);
+            await roleTx.CommitAsync(cancellationToken);
+        }
         logger.LogInformation("Seeded {Count} default platform RBAC roles.", defaultRoles.Length);
     }
 }

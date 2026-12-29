@@ -74,6 +74,9 @@ internal sealed class GuideProfileConfiguration : IEntityTypeConfiguration<Guide
         builder.HasIndex(g => g.OrganizationId);
         builder.HasIndex(g => new { g.Status, g.RegionId });
         builder.HasIndex(g => new { g.Status, g.IsFeatured, g.FeaturedOrder });
+        builder.HasIndex(g => g.Languages).HasMethod("gin");
+        builder.HasIndex(g => g.OperatingRegionIds).HasMethod("gin");
+        builder.HasIndex(g => g.GalleryMediaIds).HasMethod("gin");
 
         builder.HasOne(g => g.Organization).WithMany().HasForeignKey(g => g.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(g => g.Region).WithMany().HasForeignKey(g => g.RegionId).OnDelete(DeleteBehavior.SetNull);

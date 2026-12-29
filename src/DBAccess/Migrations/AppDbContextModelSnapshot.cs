@@ -252,6 +252,8 @@ namespace Idtp.DBAccess.Migrations
 
                     b.HasIndex("OrganizationId", "Status", "CreatedAt");
 
+                    b.HasIndex("TargetId", "RoomTypeId", "Status", "StartDate", "EndDate");
+
                     b.ToTable("bookings", (string)null);
                 });
 
@@ -1219,6 +1221,18 @@ namespace Idtp.DBAccess.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GalleryMediaIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("GalleryMediaIds"), "gin");
+
+                    b.HasIndex("Languages");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Languages"), "gin");
+
+                    b.HasIndex("OperatingRegionIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("OperatingRegionIds"), "gin");
+
                     b.HasIndex("OrganizationId");
 
                     b.HasIndex("RegionId");
@@ -2125,6 +2139,14 @@ namespace Idtp.DBAccess.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Amenities");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Amenities"), "gin");
+
+                    b.HasIndex("GalleryMediaIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("GalleryMediaIds"), "gin");
+
                     b.HasIndex("OrganizationId");
 
                     b.HasIndex("RegionId");
@@ -2653,6 +2675,10 @@ namespace Idtp.DBAccess.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GalleryMediaIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("GalleryMediaIds"), "gin");
+
                     b.HasIndex("PropertyId");
 
                     b.ToTable("room_types", (string)null);
@@ -2921,6 +2947,14 @@ namespace Idtp.DBAccess.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GalleryMediaIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("GalleryMediaIds"), "gin");
+
+                    b.HasIndex("OperatingRegionIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("OperatingRegionIds"), "gin");
+
                     b.HasIndex("OrganizationId")
                         .IsUnique();
 
@@ -2929,6 +2963,8 @@ namespace Idtp.DBAccess.Migrations
                     b.HasIndex("TownshipId");
 
                     b.HasIndex("Status", "RegionId");
+
+                    b.HasIndex("Status", "IsFeatured", "FeaturedOrder");
 
                     b.ToTable("tour_operator_profiles", (string)null);
                 });
@@ -3104,6 +3140,14 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DestinationRegionIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("DestinationRegionIds"), "gin");
+
+                    b.HasIndex("GalleryMediaIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("GalleryMediaIds"), "gin");
 
                     b.HasIndex("OperatorProfileId");
 

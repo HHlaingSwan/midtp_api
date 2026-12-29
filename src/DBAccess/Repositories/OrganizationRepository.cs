@@ -170,9 +170,13 @@ internal sealed class OrganizationRepository(AppDbContext dbContext) : IOrganiza
 
     public void Add(Organization organization) => dbContext.Organizations.Add(organization);
 
+    public void AddRange(IEnumerable<Organization> organizations) => dbContext.Organizations.AddRange(organizations);
+
     public void Update(Organization organization) => dbContext.Organizations.Update(organization);
 
     public void AddMember(OrganizationMember member) => dbContext.OrganizationMembers.Add(member);
+
+    public void AddMembersRange(IEnumerable<OrganizationMember> members) => dbContext.OrganizationMembers.AddRange(members);
 
     public void UpdateMember(OrganizationMember member) => dbContext.OrganizationMembers.Update(member);
 }

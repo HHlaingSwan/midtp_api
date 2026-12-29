@@ -28,7 +28,10 @@ internal sealed class GuideRepository(AppDbContext dbContext) : IGuideRepository
         int limit,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.GuideProfiles.Where(g => g.Status == ListingStatus.Published);
+        var query = dbContext.GuideProfiles
+            .Where(g => g.Status == ListingStatus.Published
+                && g.Organization != null
+                && g.Organization.Status == OrganizationStatus.Verified);
 
         if (regionId.HasValue)
         {

@@ -54,6 +54,7 @@ internal sealed class BookingAndInboxConfigurations :
         b.HasIndex(x => new { x.TravelerUserId, x.CreatedAt });
         b.HasIndex(x => new { x.OrganizationId, x.Status, x.CreatedAt });
         b.HasIndex(x => new { x.Status, x.ExpiresAt });
+        b.HasIndex(x => new { x.TargetId, x.RoomTypeId, x.Status, x.StartDate, x.EndDate });
 
         b.HasOne(x => x.TravelerUser).WithMany().HasForeignKey(x => x.TravelerUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Organization).WithMany().HasForeignKey(x => x.OrganizationId).OnDelete(DeleteBehavior.Restrict);

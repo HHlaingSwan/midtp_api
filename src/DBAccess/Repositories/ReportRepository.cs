@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using Idtp.DBAccess.Context;
 using Idtp.Entity.Common;
@@ -42,17 +43,8 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
             .OrderBy(x => x.Category)
             .ToArray();
 
-        var listingCounts = new List<CategoryStatusCountDto>();
-        await AppendListingCountsAsync("Accommodation", dbContext.Properties, listingCounts, cancellationToken);
-        await AppendListingCountsAsync("TourOperator", dbContext.TourOperatorProfiles, listingCounts, cancellationToken);
-        await AppendListingCountsAsync("TourPackage", dbContext.TourPackages, listingCounts, cancellationToken);
-        await AppendListingCountsAsync("TourGuide", dbContext.GuideProfiles, listingCounts, cancellationToken);
-        await AppendListingCountsAsync("Dining", dbContext.DiningListings, listingCounts, cancellationToken);
-        await AppendListingCountsAsync("Wellness", dbContext.WellnessListings, listingCounts, cancellationToken);
-        await AppendListingCountsAsync("Nightlife", dbContext.NightlifeListings, listingCounts, cancellationToken);
-        await AppendListingCountsAsync("GroundTransport", dbContext.GroundTransportListings, listingCounts, cancellationToken);
-        await AppendListingCountsAsync("Retail", dbContext.RetailListings, listingCounts, cancellationToken);
-        await AppendListingCountsAsync("EventOrganizer", dbContext.EventOrganizerListings, listingCounts, cancellationToken);
+        // Single UNION ALL query across all 10 catalog tables over a scoped 'await using' DbCommand
+        var listingCounts = await LoadAllListingCountsAsync(cancellationToken);
 
         var totalPublished = listingCounts.Where(c => c.Status == nameof(ListingStatus.Published)).Sum(c => c.Count);
         var totalPendingReviews = listingCounts.Where(c => c.Status == nameof(ListingStatus.PendingReview)).Sum(c => c.Count);
@@ -815,6 +807,62 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
         }
     }
 
+    private async Task<List<CategoryStatusCountDto>> LoadAllListingCountsAsync(CancellationToken ct)
+    {
+        const string sql = """
+            SELECT 'Accommodation' AS kind, status, COUNT(*)::int AS cnt FROM properties GROUP BY status
+            UNION ALL
+            SELECT 'TourOperator', status, COUNT(*)::int FROM tour_operator_profiles GROUP BY status
+            UNION ALL
+            SELECT 'TourPackage', status, COUNT(*)::int FROM tour_packages GROUP BY status
+            UNION ALL
+            SELECT 'TourGuide', status, COUNT(*)::int FROM guide_profiles GROUP BY status
+            UNION ALL
+            SELECT 'Dining', status, COUNT(*)::int FROM dining_listings GROUP BY status
+            UNION ALL
+            SELECT 'Wellness', status, COUNT(*)::int FROM wellness_listings GROUP BY status
+            UNION ALL
+            SELECT 'Nightlife', status, COUNT(*)::int FROM nightlife_listings GROUP BY status
+            UNION ALL
+            SELECT 'GroundTransport', status, COUNT(*)::int FROM ground_transport_listings GROUP BY status
+            UNION ALL
+            SELECT 'Retail', status, COUNT(*)::int FROM retail_listings GROUP BY status
+            UNION ALL
+            SELECT 'EventOrganizer', status, COUNT(*)::int FROM event_organizer_listings GROUP BY status;
+            """;
+
+        var results = new List<CategoryStatusCountDto>();
+        var conn = dbContext.Database.GetDbConnection();
+        var shouldClose = conn.State != ConnectionState.Open;
+        if (shouldClose)
+        {
+            await conn.OpenAsync(ct);
+        }
+
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = sql;
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                results.Add(new CategoryStatusCountDto(
+                    reader.GetString(0),
+                    reader.GetString(1),
+                    reader.GetInt32(2)));
+            }
+        }
+        finally
+        {
+            if (shouldClose)
+            {
+                await conn.CloseAsync();
+            }
+        }
+
+        return results;
+    }
+
     private static async Task AppendRawListingsAsync<T>(
         string kind,
         StakeholderCategory category,
@@ -852,20 +900,6 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
             .ToListAsync(ct);
 
         target.AddRange(rows);
-    }
-
-    private static async Task AppendListingCountsAsync<T>(
-        string label,
-        IQueryable<T> set,
-        List<CategoryStatusCountDto> target,
-        CancellationToken ct) where T : class, ICatalogListing
-    {
-        var grouped = await set
-            .GroupBy(x => x.Status)
-            .Select(g => new { g.Key, Count = g.Count() })
-            .ToListAsync(ct);
-
-        target.AddRange(grouped.Select(g => new CategoryStatusCountDto(label, g.Key.ToString(), g.Count)));
     }
 
     private static async Task AppendExportRowsAsync<T>(

@@ -140,7 +140,7 @@ public sealed class ProviderHotelService(
             return Result<PropertyDto>.Failure(validation.Error!.Value);
         }
 
-        var property = await hotelRepository.GetPropertyByIdAsync(propertyId, includeRooms: true, cancellationToken);
+        var property = await hotelRepository.GetPropertyByIdAsync(propertyId, includeRooms: false, cancellationToken);
         if (property is null || property.OrganizationId != organizationId)
         {
             return Result<PropertyDto>.Failure(AppError.NotFound("hotel_not_found", "Hotel property was not found."));
@@ -162,6 +162,8 @@ public sealed class ProviderHotelService(
             await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
         }
 
+        var rooms = await hotelRepository.ListRoomTypesAsync(property.Id, cancellationToken);
+        property.RoomTypes = rooms.ToList();
         return Result<PropertyDto>.Success(property.ToDto());
     }
 

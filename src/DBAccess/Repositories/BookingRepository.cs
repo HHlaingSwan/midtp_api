@@ -85,6 +85,52 @@ internal sealed class BookingRepository(AppDbContext dbContext) : IBookingReposi
                     .SetProperty(b => b.UpdatedAt, now),
                 cancellationToken);
 
+    public async Task<int> GetConfirmedRoomUnitsOverlapAsync(
+        Guid propertyId,
+        Guid roomTypeId,
+        DateOnly startDate,
+        DateOnly endDate,
+        Guid? excludeBookingId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Bookings.Where(b =>
+            b.ServiceKind == BookingServiceKind.Accommodation &&
+            b.TargetId == propertyId &&
+            b.RoomTypeId == roomTypeId &&
+            b.Status == BookingStatus.Confirmed &&
+            b.StartDate < endDate &&
+            b.EndDate > startDate);
+
+        if (excludeBookingId.HasValue)
+        {
+            query = query.Where(b => b.Id != excludeBookingId.Value);
+        }
+
+        return await query.SumAsync(b => (int?)b.UnitsOrPax, cancellationToken) ?? 0;
+    }
+
+    public Task<bool> HasConfirmedGuideOverlapAsync(
+        Guid guideId,
+        DateOnly startDate,
+        DateOnly endDate,
+        Guid? excludeBookingId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Bookings.Where(b =>
+            b.ServiceKind == BookingServiceKind.TourGuide &&
+            b.TargetId == guideId &&
+            b.Status == BookingStatus.Confirmed &&
+            b.StartDate <= endDate &&
+            b.EndDate >= startDate);
+
+        if (excludeBookingId.HasValue)
+        {
+            query = query.Where(b => b.Id != excludeBookingId.Value);
+        }
+
+        return query.AnyAsync(cancellationToken);
+    }
+
     public void Add(Booking booking) => dbContext.Bookings.Add(booking);
 
     public void Update(Booking booking) => dbContext.Bookings.Update(booking);

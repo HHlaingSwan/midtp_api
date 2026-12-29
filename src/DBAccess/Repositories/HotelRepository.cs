@@ -54,7 +54,9 @@ internal sealed class HotelRepository(AppDbContext dbContext) : IHotelRepository
     {
         var query = dbContext.Properties
             .Include(p => p.RoomTypes.Where(r => r.Status == ListingStatus.Published))
-            .Where(p => p.Status == ListingStatus.Published);
+            .Where(p => p.Status == ListingStatus.Published
+                && p.Organization != null
+                && p.Organization.Status == OrganizationStatus.Verified);
 
         if (regionId.HasValue)
         {
@@ -110,9 +112,13 @@ internal sealed class HotelRepository(AppDbContext dbContext) : IHotelRepository
 
     public void AddProperty(Property property) => dbContext.Properties.Add(property);
 
+    public void AddPropertiesRange(IEnumerable<Property> properties) => dbContext.Properties.AddRange(properties);
+
     public void UpdateProperty(Property property) => dbContext.Properties.Update(property);
 
     public void AddRoomType(RoomType roomType) => dbContext.RoomTypes.Add(roomType);
+
+    public void AddRoomTypesRange(IEnumerable<RoomType> roomTypes) => dbContext.RoomTypes.AddRange(roomTypes);
 
     public void UpdateRoomType(RoomType roomType) => dbContext.RoomTypes.Update(roomType);
 

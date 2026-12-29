@@ -1,12 +1,14 @@
 using Idtp.Controller.Authentication;
 using Idtp.Controller.Extensions;
 using Idtp.Controller.Filters;
+using Idtp.Controller.Options;
 using Idtp.Entity.Enums;
 using Idtp.Service.Common.Interfaces;
 using Idtp.Service.Common.Models;
 using Idtp.Service.Dtos.Organizations;
 using Idtp.Service.Interfaces.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Idtp.Controller.Controllers;
 
@@ -115,6 +117,7 @@ public sealed class AdminOrganizationsController(
     }
 
     [HttpPost("import-hotels")]
+    [EnableRateLimiting(RateLimitPolicies.PublicWrite)]
     [RequestSizeLimit(15 * 1024 * 1024)]
     [ProducesResponseType(typeof(HotelImportResultDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

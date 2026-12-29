@@ -22,8 +22,10 @@ public interface IHotelRepository
     Task<IReadOnlyList<Property>> ListPendingReviewAsync(CancellationToken cancellationToken = default);
 
     void AddProperty(Property property);
+    void AddPropertiesRange(IEnumerable<Property> properties);
     void UpdateProperty(Property property);
     void AddRoomType(RoomType roomType);
+    void AddRoomTypesRange(IEnumerable<RoomType> roomTypes);
     void UpdateRoomType(RoomType roomType);
     void RemoveRoomType(RoomType roomType);
 }

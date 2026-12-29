@@ -47,7 +47,9 @@ public interface IOrganizationRepository
         CancellationToken cancellationToken = default);
 
     void Add(Organization organization);
+    void AddRange(IEnumerable<Organization> organizations);
     void Update(Organization organization);
     void AddMember(OrganizationMember member);
+    void AddMembersRange(IEnumerable<OrganizationMember> members);
     void UpdateMember(OrganizationMember member);
 }

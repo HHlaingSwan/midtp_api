@@ -21,6 +21,7 @@ public sealed class PublicCatalogService(
     IRetailRepository retailRepository,
     IEventOrganizerRepository eventOrganizerRepository,
     IRegionalTipRepository regionalTipRepository,
+    IOrganizationRepository organizationRepository,
     ICacheService cacheService) : IPublicCatalogService
 {
     private static readonly TimeSpan CatalogCacheTtl = TimeSpan.FromMinutes(5);
@@ -239,9 +240,11 @@ public sealed class PublicCatalogService(
             async ct =>
             {
                 var hotel = await hotelRepository.GetPropertyByIdAsync(id, includeRooms: true, ct);
-                return hotel is null || hotel.Status != ListingStatus.Published
-                    ? Result<PropertyDto>.Failure(AppError.NotFound("hotel_not_found", "Published hotel was not found."))
-                    : Result<PropertyDto>.Success(hotel.ToDto());
+                if (hotel is null || hotel.Status != ListingStatus.Published || !await IsOrganizationVerifiedAsync(hotel.OrganizationId, ct))
+                {
+                    return Result<PropertyDto>.Failure(AppError.NotFound("hotel_not_found", "Published hotel was not found."));
+                }
+                return Result<PropertyDto>.Success(hotel.ToDto());
             },
             cancellationToken);
 
@@ -280,9 +283,11 @@ public sealed class PublicCatalogService(
             async ct =>
             {
                 var profile = await tourRepository.GetOperatorProfileByIdAsync(id, ct);
-                return profile is null || profile.Status != ListingStatus.Published
-                    ? Result<TourOperatorProfileDto>.Failure(AppError.NotFound("tour_operator_not_found", "Published tour operator was not found."))
-                    : Result<TourOperatorProfileDto>.Success(profile.ToDto());
+                if (profile is null || profile.Status != ListingStatus.Published || !await IsOrganizationVerifiedAsync(profile.OrganizationId, ct))
+                {
+                    return Result<TourOperatorProfileDto>.Failure(AppError.NotFound("tour_operator_not_found", "Published tour operator was not found."));
+                }
+                return Result<TourOperatorProfileDto>.Success(profile.ToDto());
             },
             cancellationToken);
 
@@ -321,9 +326,11 @@ public sealed class PublicCatalogService(
             async ct =>
             {
                 var pkg = await tourRepository.GetPackageByIdAsync(id, ct);
-                return pkg is null || pkg.Status != ListingStatus.Published
-                    ? Result<TourPackageDto>.Failure(AppError.NotFound("tour_package_not_found", "Published tour package was not found."))
-                    : Result<TourPackageDto>.Success(pkg.ToDto());
+                if (pkg is null || pkg.Status != ListingStatus.Published || !await IsOrganizationVerifiedAsync(pkg.OrganizationId, ct))
+                {
+                    return Result<TourPackageDto>.Failure(AppError.NotFound("tour_package_not_found", "Published tour package was not found."));
+                }
+                return Result<TourPackageDto>.Success(pkg.ToDto());
             },
             cancellationToken);
 
@@ -361,9 +368,11 @@ public sealed class PublicCatalogService(
             async ct =>
             {
                 var guide = await guideRepository.GetByIdAsync(id, ct);
-                return guide is null || guide.Status != ListingStatus.Published
-                    ? Result<GuideProfileDto>.Failure(AppError.NotFound("guide_not_found", "Published guide was not found."))
-                    : Result<GuideProfileDto>.Success(guide.ToDto());
+                if (guide is null || guide.Status != ListingStatus.Published || !await IsOrganizationVerifiedAsync(guide.OrganizationId, ct))
+                {
+                    return Result<GuideProfileDto>.Failure(AppError.NotFound("guide_not_found", "Published guide was not found."));
+                }
+                return Result<GuideProfileDto>.Success(guide.ToDto());
             },
             cancellationToken);
 
@@ -578,5 +587,11 @@ public sealed class PublicCatalogService(
         }
 
         return Result<RegionalTipDto>.Success(tip.ToDto());
+    }
+
+    private async Task<bool> IsOrganizationVerifiedAsync(Guid organizationId, CancellationToken ct)
+    {
+        var org = await organizationRepository.GetByIdAsync(organizationId, ct);
+        return org is not null && org.Status == OrganizationStatus.Verified;
     }
 }

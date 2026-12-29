@@ -205,9 +205,13 @@ public sealed class MediaService(
             return authCheck;
         }
 
-        await mediaRepository.DetachReferencesAsync(mediaId, cancellationToken);
-        mediaRepository.Remove(media);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await using (var tx = await unitOfWork.BeginTransactionAsync(cancellationToken))
+        {
+            await mediaRepository.DetachReferencesAsync(mediaId, cancellationToken);
+            mediaRepository.Remove(media);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
+        }
 
         if (!media.IsExternalLink)
         {

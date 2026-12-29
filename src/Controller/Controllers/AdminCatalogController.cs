@@ -30,7 +30,7 @@ public sealed class AdminCatalogController(
 
     [HttpGet("review-queue/{listingKind}/{listingId:guid}")]
     [RequirePermission(PlatformPermissions.CatalogReview)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetListingForReview(
         string listingKind,

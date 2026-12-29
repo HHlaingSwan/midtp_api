@@ -83,13 +83,18 @@ internal sealed class RoleRepository(AppDbContext dbContext) : IRoleRepository
             .Where(rp => rp.RoleId == roleId)
             .ExecuteDeleteAsync(cancellationToken);
 
-        foreach (var code in permissionCodes)
-        {
-            dbContext.RolePermissions.Add(new RolePermission
+        var items = permissionCodes
+            .Distinct(StringComparer.Ordinal)
+            .Select(code => new RolePermission
             {
                 RoleId = roleId,
                 PermissionCode = code
-            });
+            })
+            .ToArray();
+
+        if (items.Length > 0)
+        {
+            dbContext.RolePermissions.AddRange(items);
         }
     }
 
@@ -104,15 +109,20 @@ internal sealed class RoleRepository(AppDbContext dbContext) : IRoleRepository
             .Where(ur => ur.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 
-        foreach (var roleId in roleIds.Distinct())
-        {
-            dbContext.UserRoles.Add(new UserRole
+        var items = roleIds
+            .Distinct()
+            .Select(roleId => new UserRole
             {
                 UserId = userId,
                 RoleId = roleId,
                 AssignedByUserId = assignedByUserId,
                 CreatedAt = now
-            });
+            })
+            .ToArray();
+
+        if (items.Length > 0)
+        {
+            dbContext.UserRoles.AddRange(items);
         }
     }
 

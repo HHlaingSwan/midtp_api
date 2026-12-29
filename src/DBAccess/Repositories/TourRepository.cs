@@ -41,7 +41,10 @@ internal sealed class TourRepository(AppDbContext dbContext) : ITourRepository
         int limit,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.TourPackages.Where(p => p.Status == ListingStatus.Published);
+        var query = dbContext.TourPackages
+            .Where(p => p.Status == ListingStatus.Published
+                && p.Organization != null
+                && p.Organization.Status == OrganizationStatus.Verified);
 
         if (regionId.HasValue)
         {
@@ -95,7 +98,10 @@ internal sealed class TourRepository(AppDbContext dbContext) : ITourRepository
         int limit,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.TourOperatorProfiles.Where(t => t.Status == ListingStatus.Published);
+        var query = dbContext.TourOperatorProfiles
+            .Where(t => t.Status == ListingStatus.Published
+                && t.Organization != null
+                && t.Organization.Status == OrganizationStatus.Verified);
 
         if (regionId.HasValue)
         {

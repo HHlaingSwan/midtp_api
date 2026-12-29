@@ -15,6 +15,7 @@ public sealed class AdminOrganizationService(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
     IAuditService auditService,
+    ICacheService cacheService,
     ICurrentUser currentUser,
     IUnitOfWork unitOfWork,
     IClock clock) : IAdminOrganizationService
@@ -283,6 +284,7 @@ public sealed class AdminOrganizationService(
         organizationRepository.Update(org);
         auditService.Record(actor.UserId, "organization.status_updated", "Organization", org.Id.ToString("D"), details: new { Status = org.Status.ToString() });
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
 
         return Result<MutationResultDto>.Success(new MutationResultDto(org.Id, org.Status.ToString(), org.Version));
     }

@@ -20,6 +20,31 @@ internal sealed class UserRepository(AppDbContext dbContext) : IUserRepository
     public Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default) =>
         UsersWithRoles().FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<string, User>> GetByEmailsAsync(
+        IReadOnlyCollection<string> normalizedEmails,
+        CancellationToken cancellationToken = default)
+    {
+        if (normalizedEmails.Count == 0)
+        {
+            return new Dictionary<string, User>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        var matches = await dbContext.Users
+            .Where(u => u.Email != null && normalizedEmails.Contains(u.Email))
+            .ToListAsync(cancellationToken);
+
+        var dict = new Dictionary<string, User>(matches.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var user in matches)
+        {
+            if (user.Email is not null)
+            {
+                dict[user.Email] = user;
+            }
+        }
+
+        return dict;
+    }
+
     public Task<User?> GetByPhoneAsync(string normalizedPhone, CancellationToken cancellationToken = default) =>
         UsersWithRoles().FirstOrDefaultAsync(u => u.Phone == normalizedPhone, cancellationToken);
 
@@ -87,5 +112,9 @@ internal sealed class UserRepository(AppDbContext dbContext) : IUserRepository
 
     public void Add(User user) => dbContext.Users.Add(user);
 
+    public void AddRange(IEnumerable<User> users) => dbContext.Users.AddRange(users);
+
     public void Update(User user) => dbContext.Users.Update(user);
+
+    public void UpdateRange(IEnumerable<User> users) => dbContext.Users.UpdateRange(users);
 }

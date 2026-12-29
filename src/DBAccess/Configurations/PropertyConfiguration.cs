@@ -68,6 +68,8 @@ internal sealed class PropertyConfiguration : IEntityTypeConfiguration<Property>
         builder.HasIndex(p => p.OrganizationId);
         builder.HasIndex(p => new { p.Status, p.RegionId });
         builder.HasIndex(p => new { p.Status, p.IsFeatured, p.FeaturedOrder });
+        builder.HasIndex(p => p.Amenities).HasMethod("gin");
+        builder.HasIndex(p => p.GalleryMediaIds).HasMethod("gin");
 
         builder.HasOne(p => p.Organization).WithMany().HasForeignKey(p => p.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(p => p.Region).WithMany().HasForeignKey(p => p.RegionId).OnDelete(DeleteBehavior.SetNull);

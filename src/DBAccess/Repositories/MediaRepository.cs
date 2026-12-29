@@ -20,98 +20,67 @@ internal sealed class MediaRepository(AppDbContext dbContext) : IMediaRepository
 
     public void Add(MediaFile mediaFile) => dbContext.MediaFiles.Add(mediaFile);
 
+    public void AddRange(IEnumerable<MediaFile> mediaFiles) => dbContext.MediaFiles.AddRange(mediaFiles);
+
     public void Remove(MediaFile mediaFile) => dbContext.MediaFiles.Remove(mediaFile);
 
     public async Task DetachReferencesAsync(Guid mediaId, CancellationToken cancellationToken = default)
     {
-        var properties = await dbContext.Properties
-            .Where(p =>
-                p.CoverMediaId == mediaId ||
-                p.LogoMediaId == mediaId ||
-                p.LicenseMediaId == mediaId ||
-                p.GalleryMediaIds.Contains(mediaId))
-            .ToListAsync(cancellationToken);
+        // Pure set-based PostgreSQL UPDATEs using array_remove — zero rows loaded into memory, zero C# loops
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE properties
+            SET cover_media_id = CASE WHEN cover_media_id = {mediaId} THEN NULL ELSE cover_media_id END,
+                logo_media_id = CASE WHEN logo_media_id = {mediaId} THEN NULL ELSE logo_media_id END,
+                license_media_id = CASE WHEN license_media_id = {mediaId} THEN NULL ELSE license_media_id END,
+                gallery_media_ids = array_remove(gallery_media_ids, {mediaId})
+            WHERE cover_media_id = {mediaId}
+               OR logo_media_id = {mediaId}
+               OR license_media_id = {mediaId}
+               OR {mediaId} = ANY(gallery_media_ids);
+            """, cancellationToken);
 
-        foreach (var prop in properties)
-        {
-            if (prop.CoverMediaId == mediaId) prop.CoverMediaId = null;
-            if (prop.LogoMediaId == mediaId) prop.LogoMediaId = null;
-            if (prop.LicenseMediaId == mediaId) prop.LicenseMediaId = null;
-            if (prop.GalleryMediaIds.Contains(mediaId))
-            {
-                prop.GalleryMediaIds = prop.GalleryMediaIds.Where(id => id != mediaId).ToArray();
-            }
-        }
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE room_types
+            SET gallery_media_ids = array_remove(gallery_media_ids, {mediaId})
+            WHERE {mediaId} = ANY(gallery_media_ids);
+            """, cancellationToken);
 
-        var roomTypes = await dbContext.RoomTypes
-            .Where(r => r.GalleryMediaIds.Contains(mediaId))
-            .ToListAsync(cancellationToken);
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE tour_operator_profiles
+            SET logo_media_id = CASE WHEN logo_media_id = {mediaId} THEN NULL ELSE logo_media_id END,
+                cover_media_id = CASE WHEN cover_media_id = {mediaId} THEN NULL ELSE cover_media_id END,
+                regional_license_media_id = CASE WHEN regional_license_media_id = {mediaId} THEN NULL ELSE regional_license_media_id END,
+                umta_license_media_id = CASE WHEN umta_license_media_id = {mediaId} THEN NULL ELSE umta_license_media_id END,
+                ministry_license_media_id = CASE WHEN ministry_license_media_id = {mediaId} THEN NULL ELSE ministry_license_media_id END,
+                dica_license_media_id = CASE WHEN dica_license_media_id = {mediaId} THEN NULL ELSE dica_license_media_id END,
+                umta_member_card_media_id = CASE WHEN umta_member_card_media_id = {mediaId} THEN NULL ELSE umta_member_card_media_id END,
+                gallery_media_ids = array_remove(gallery_media_ids, {mediaId})
+            WHERE logo_media_id = {mediaId}
+               OR cover_media_id = {mediaId}
+               OR regional_license_media_id = {mediaId}
+               OR umta_license_media_id = {mediaId}
+               OR ministry_license_media_id = {mediaId}
+               OR dica_license_media_id = {mediaId}
+               OR umta_member_card_media_id = {mediaId}
+               OR {mediaId} = ANY(gallery_media_ids);
+            """, cancellationToken);
 
-        foreach (var room in roomTypes)
-        {
-            room.GalleryMediaIds = room.GalleryMediaIds.Where(id => id != mediaId).ToArray();
-        }
-        if (properties.Count > 0) dbContext.Properties.UpdateRange(properties);
-        if (roomTypes.Count > 0) dbContext.RoomTypes.UpdateRange(roomTypes);
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE tour_packages
+            SET cover_media_id = CASE WHEN cover_media_id = {mediaId} THEN NULL ELSE cover_media_id END,
+                gallery_media_ids = array_remove(gallery_media_ids, {mediaId})
+            WHERE cover_media_id = {mediaId}
+               OR {mediaId} = ANY(gallery_media_ids);
+            """, cancellationToken);
 
-        var operators = await dbContext.TourOperatorProfiles
-            .Where(t =>
-                t.LogoMediaId == mediaId ||
-                t.CoverMediaId == mediaId ||
-                t.RegionalLicenseMediaId == mediaId ||
-                t.UmtaLicenseMediaId == mediaId ||
-                t.MinistryLicenseMediaId == mediaId ||
-                t.DicaLicenseMediaId == mediaId ||
-                t.UmtaMemberCardMediaId == mediaId ||
-                t.GalleryMediaIds.Contains(mediaId))
-            .ToListAsync(cancellationToken);
-
-        foreach (var op in operators)
-        {
-            if (op.LogoMediaId == mediaId) op.LogoMediaId = null;
-            if (op.CoverMediaId == mediaId) op.CoverMediaId = null;
-            if (op.RegionalLicenseMediaId == mediaId) op.RegionalLicenseMediaId = null;
-            if (op.UmtaLicenseMediaId == mediaId) op.UmtaLicenseMediaId = null;
-            if (op.MinistryLicenseMediaId == mediaId) op.MinistryLicenseMediaId = null;
-            if (op.DicaLicenseMediaId == mediaId) op.DicaLicenseMediaId = null;
-            if (op.UmtaMemberCardMediaId == mediaId) op.UmtaMemberCardMediaId = null;
-            if (op.GalleryMediaIds.Contains(mediaId))
-            {
-                op.GalleryMediaIds = op.GalleryMediaIds.Where(id => id != mediaId).ToArray();
-            }
-        }
-        if (operators.Count > 0) dbContext.TourOperatorProfiles.UpdateRange(operators);
-
-        var packages = await dbContext.TourPackages
-            .Where(p => p.CoverMediaId == mediaId || p.GalleryMediaIds.Contains(mediaId))
-            .ToListAsync(cancellationToken);
-
-        foreach (var pkg in packages)
-        {
-            if (pkg.CoverMediaId == mediaId) pkg.CoverMediaId = null;
-            if (pkg.GalleryMediaIds.Contains(mediaId))
-            {
-                pkg.GalleryMediaIds = pkg.GalleryMediaIds.Where(id => id != mediaId).ToArray();
-            }
-        }
-        if (packages.Count > 0) dbContext.TourPackages.UpdateRange(packages);
-
-        var guides = await dbContext.GuideProfiles
-            .Where(g =>
-                g.CoverMediaId == mediaId ||
-                g.LicenseMediaId == mediaId ||
-                g.GalleryMediaIds.Contains(mediaId))
-            .ToListAsync(cancellationToken);
-
-        foreach (var g in guides)
-        {
-            if (g.CoverMediaId == mediaId) g.CoverMediaId = null;
-            if (g.LicenseMediaId == mediaId) g.LicenseMediaId = null;
-            if (g.GalleryMediaIds.Contains(mediaId))
-            {
-                g.GalleryMediaIds = g.GalleryMediaIds.Where(id => id != mediaId).ToArray();
-            }
-        }
-        if (guides.Count > 0) dbContext.GuideProfiles.UpdateRange(guides);
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE guide_profiles
+            SET cover_media_id = CASE WHEN cover_media_id = {mediaId} THEN NULL ELSE cover_media_id END,
+                license_media_id = CASE WHEN license_media_id = {mediaId} THEN NULL ELSE license_media_id END,
+                gallery_media_ids = array_remove(gallery_media_ids, {mediaId})
+            WHERE cover_media_id = {mediaId}
+               OR license_media_id = {mediaId}
+               OR {mediaId} = ANY(gallery_media_ids);
+            """, cancellationToken);
     }
 }

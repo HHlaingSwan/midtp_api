@@ -478,6 +478,51 @@ public sealed class BookingService(
                 AppError.Conflict("booking_not_pending", "Only an unexpired Pending booking can be confirmed or declined."));
         }
 
+        if (targetStatus == BookingStatus.Confirmed)
+        {
+            if (booking.ServiceKind == BookingServiceKind.Accommodation && booking.RoomTypeId.HasValue)
+            {
+                var room = await hotelRepository.GetRoomTypeByIdAsync(booking.TargetId, booking.RoomTypeId.Value, cancellationToken);
+                if (room is null || room.Status != ListingStatus.Published)
+                {
+                    return Result<ProviderBookingDto>.Failure(
+                        AppError.Conflict("room_not_available", "The requested room type is no longer available."));
+                }
+
+                var confirmedUnits = await bookingRepository.GetConfirmedRoomUnitsOverlapAsync(
+                    booking.TargetId,
+                    room.Id,
+                    booking.StartDate,
+                    booking.EndDate,
+                    excludeBookingId: booking.Id,
+                    cancellationToken: cancellationToken);
+
+                if (confirmedUnits + booking.UnitsOrPax > room.TotalRooms)
+                {
+                    var remaining = Math.Max(0, room.TotalRooms - confirmedUnits);
+                    var msg = remaining == 0
+                        ? $"Cannot confirm booking: all {room.TotalRooms} room(s) of '{room.NameEn}' are already confirmed for overlapping dates."
+                        : $"Cannot confirm {booking.UnitsOrPax} room(s): only {remaining} room(s) of '{room.NameEn}' remain available for overlapping dates.";
+                    return Result<ProviderBookingDto>.Failure(AppError.Conflict("room_inventory_exceeded", msg));
+                }
+            }
+            else if (booking.ServiceKind == BookingServiceKind.TourGuide)
+            {
+                var hasOverlap = await bookingRepository.HasConfirmedGuideOverlapAsync(
+                    booking.TargetId,
+                    booking.StartDate,
+                    booking.EndDate,
+                    excludeBookingId: booking.Id,
+                    cancellationToken: cancellationToken);
+
+                if (hasOverlap)
+                {
+                    return Result<ProviderBookingDto>.Failure(
+                        AppError.Conflict("guide_date_conflict", "Cannot confirm booking: this tour guide already has a confirmed booking during these dates."));
+                }
+            }
+        }
+
         booking.Status = targetStatus;
         booking.ClaimedByUserId ??= actorUserId;
         booking.ClaimedAt ??= now;
@@ -597,6 +642,24 @@ public sealed class BookingService(
                         AppError.Validation("guest_capacity_exceeded", "Selected guests exceed room capacity."));
                 }
 
+                var confirmedUnits = await bookingRepository.GetConfirmedRoomUnitsOverlapAsync(
+                    targetId,
+                    room.Id,
+                    startDate,
+                    endDate,
+                    excludeBookingId: null,
+                    cancellationToken: ct);
+
+                if (confirmedUnits + unitsOrPax > room.TotalRooms)
+                {
+                    var remaining = Math.Max(0, room.TotalRooms - confirmedUnits);
+                    var msg = remaining == 0
+                        ? $"No rooms of type '{room.NameEn}' are available for the selected dates."
+                        : $"Only {remaining} room(s) of type '{room.NameEn}' remain available for the selected dates.";
+                    return Result<BookingPreviewResponse>.Failure(
+                        AppError.Conflict("room_unavailable", msg));
+                }
+
                 var total = room.BasePrice * nights * unitsOrPax;
                 var terms = new BookingTermsSnapshotDto(
                     ServiceKind: kind.ToString(),
@@ -671,6 +734,19 @@ public sealed class BookingService(
 
                 var orgCheck = await VerifyOrganizationBookableAsync(guide.OrganizationId, ct);
                 if (orgCheck.IsFailure) return Result<BookingPreviewResponse>.Failure(orgCheck.Error!.Value);
+
+                var guideBusy = await bookingRepository.HasConfirmedGuideOverlapAsync(
+                    targetId,
+                    startDate,
+                    endDate,
+                    excludeBookingId: null,
+                    cancellationToken: ct);
+
+                if (guideBusy)
+                {
+                    return Result<BookingPreviewResponse>.Failure(
+                        AppError.Conflict("guide_unavailable", "This tour guide is already booked during the selected dates."));
+                }
 
                 var total = guide.DailyRate * days;
                 var terms = new BookingTermsSnapshotDto(

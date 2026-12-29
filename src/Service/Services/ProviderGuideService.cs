@@ -280,9 +280,9 @@ public sealed class ProviderGuideService(
             return Result.Failure(AppError.Validation("invalid_rates", "Guide rates cannot be negative."));
         }
 
-        if ((request.ShortBioEn?.Trim().Length ?? 0) > 250 || (request.ShortBioMy?.Trim().Length ?? 0) > 250)
+        if ((request.ShortBioEn?.Trim().Length ?? 0) > 300 || (request.ShortBioMy?.Trim().Length ?? 0) > 300)
         {
-            return Result.Failure(AppError.Validation("short_bio_too_long", "Short bio must be 250 characters or fewer."));
+            return Result.Failure(AppError.Validation("short_bio_too_long", "Short bio must be 300 characters or fewer."));
         }
 
         if (string.IsNullOrWhiteSpace(request.Currency) || request.Currency.Trim().Length != 3)

@@ -183,8 +183,10 @@ public sealed class CoreArchitectureAndDomainTests
             Task.FromResult<(IReadOnlyList<Idtp.Service.Dtos.Organizations.OrganizationSummaryDto>, int)>(([], 0));
 
         public void Add(Organization organization) { }
+        public void AddRange(IEnumerable<Organization> organizations) { }
         public void Update(Organization organization) { }
         public void AddMember(OrganizationMember member) { }
+        public void AddMembersRange(IEnumerable<OrganizationMember> members) { }
         public void UpdateMember(OrganizationMember member) { }
     }
 }

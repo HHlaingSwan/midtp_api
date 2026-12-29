@@ -38,6 +38,7 @@ internal sealed class RoomTypeConfiguration : IEntityTypeConfiguration<RoomType>
         builder.Property(r => r.UpdatedAt).HasColumnName("updated_at");
 
         builder.HasIndex(r => r.PropertyId);
+        builder.HasIndex(r => r.GalleryMediaIds).HasMethod("gin");
 
         builder.HasOne(r => r.Property)
             .WithMany(p => p.RoomTypes)

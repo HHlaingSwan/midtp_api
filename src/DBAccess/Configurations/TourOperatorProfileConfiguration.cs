@@ -77,6 +77,9 @@ internal sealed class TourOperatorProfileConfiguration : IEntityTypeConfiguratio
 
         builder.HasIndex(t => t.OrganizationId).IsUnique();
         builder.HasIndex(t => new { t.Status, t.RegionId });
+        builder.HasIndex(t => new { t.Status, t.IsFeatured, t.FeaturedOrder });
+        builder.HasIndex(t => t.OperatingRegionIds).HasMethod("gin");
+        builder.HasIndex(t => t.GalleryMediaIds).HasMethod("gin");
 
         builder.HasOne(t => t.Organization).WithMany().HasForeignKey(t => t.OrganizationId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(t => t.Region).WithMany().HasForeignKey(t => t.RegionId).OnDelete(DeleteBehavior.SetNull);

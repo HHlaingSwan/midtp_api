@@ -43,19 +43,21 @@ public static partial class GeographySeeder
             var nationalities = LoadEmbeddedJson<List<NationalitySeedRow>>("Idtp.DBAccess.Seeding.Data.nationalities.json");
             if (nationalities is { Count: > 0 })
             {
-                foreach (var row in nationalities)
-                {
-                    dbContext.Nationalities.Add(new Nationality
+                var nationalityEntities = nationalities
+                    .Select(row => new Nationality
                     {
                         CountryCode = row.CountryCode.Trim().ToUpperInvariant(),
                         NameEn = row.NameEn.Trim(),
                         NameMy = string.IsNullOrWhiteSpace(row.NameMy) ? row.NameEn.Trim() : row.NameMy.Trim(),
                         IsActive = true
-                    });
-                }
+                    })
+                    .ToArray();
 
+                await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+                dbContext.Nationalities.AddRange(nationalityEntities);
                 await dbContext.SaveChangesAsync(cancellationToken);
-                LogNationalitiesSeeded(logger, nationalities.Count);
+                await tx.CommitAsync(cancellationToken);
+                LogNationalitiesSeeded(logger, nationalityEntities.Length);
             }
         }
 
@@ -64,6 +66,7 @@ public static partial class GeographySeeder
             var data = LoadEmbeddedJson<MyanmarGeographySeed>("Idtp.DBAccess.Seeding.Data.myanmar-regions.json");
             if (data is not null)
             {
+                var regionBatch = new List<Region>(400);
                 var country = new Region
                 {
                     Id = Guid.NewGuid(),
@@ -75,9 +78,8 @@ public static partial class GeographySeeder
                     SortOrder = 1,
                     CreatedAt = now
                 };
-                dbContext.Regions.Add(country);
+                regionBatch.Add(country);
 
-                var count = 1;
                 foreach (var sr in data.StatesRegions)
                 {
                     var stateEntity = new Region
@@ -93,13 +95,12 @@ public static partial class GeographySeeder
                         SortOrder = sr.SortOrder,
                         CreatedAt = now
                     };
-                    dbContext.Regions.Add(stateEntity);
-                    count++;
+                    regionBatch.Add(stateEntity);
 
                     var townshipSort = 1;
                     foreach (var tw in sr.Townships)
                     {
-                        dbContext.Regions.Add(new Region
+                        regionBatch.Add(new Region
                         {
                             Id = Guid.NewGuid(),
                             Code = tw.Code,
@@ -112,12 +113,14 @@ public static partial class GeographySeeder
                             SortOrder = townshipSort++,
                             CreatedAt = now
                         });
-                        count++;
                     }
                 }
 
+                await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+                dbContext.Regions.AddRange(regionBatch);
                 await dbContext.SaveChangesAsync(cancellationToken);
-                LogRegionsSeeded(logger, count);
+                await tx.CommitAsync(cancellationToken);
+                LogRegionsSeeded(logger, regionBatch.Count);
             }
         }
     }

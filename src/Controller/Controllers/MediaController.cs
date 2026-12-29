@@ -1,11 +1,13 @@
 using Idtp.Controller.Extensions;
 using Idtp.Controller.Models;
+using Idtp.Controller.Options;
 using Idtp.Service.Common.Interfaces;
 using Idtp.Service.Dtos.Catalog;
 using Idtp.Service.Interfaces.Services;
 using Idtp.Service.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Idtp.Controller.Controllers;
 
@@ -17,6 +19,7 @@ public sealed class MediaController(
 {
     [HttpPost("upload")]
     [Authorize]
+    [EnableRateLimiting(RateLimitPolicies.MediaUpload)]
     [RequestSizeLimit(MediaService.MaxUploadSizeBytes + 1024 * 1024)]
     [ProducesResponseType(typeof(MediaFileDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -52,6 +55,7 @@ public sealed class MediaController(
 
     [HttpPost("links")]
     [Authorize]
+    [EnableRateLimiting(RateLimitPolicies.MediaUpload)]
     [ProducesResponseType(typeof(MediaFileDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -86,7 +90,8 @@ public sealed class MediaController(
         }
 
         var content = result.Value!;
-        return File(content.Stream, content.ContentType);
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return File(content.Stream, content.ContentType, enableRangeProcessing: true);
     }
 
     [HttpGet("organizations/{organizationId:guid}")]

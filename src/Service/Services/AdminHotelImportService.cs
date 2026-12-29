@@ -242,10 +242,31 @@ public sealed class AdminHotelImportService(
         var platformOptions = await catalogOptionRepository.ListPlatformAsync(null, includeInactive: false, cancellationToken);
         var optionLookupByGroup = BuildCatalogOptionLookups(platformOptions);
 
+        // Preload all referenced emails in 1 single batch query (zero per-row DB queries)
+        var distinctCandidateEmails = hotelSheet.Rows
+            .Select(r => r.GetFirst("reservation_email", "email"))
+            .Where(e => !string.IsNullOrWhiteSpace(e))
+            .Select(e => ContactNormalizer.TryNormalizeEmail(e, out var clean) ? clean : null)
+            .Where(e => e is not null)
+            .Select(e => e!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        var existingUsersByEmail = await userRepository.GetByEmailsAsync(distinctCandidateEmails, cancellationToken);
+
         var now = clock.UtcNow;
         var defaultPasswordHash = dryRun ? string.Empty : passwordHasher.Hash(DefaultOwnerPassword);
         var stagedUsersByEmail = new Dictionary<string, User>(StringComparer.OrdinalIgnoreCase);
         var seenEmailsForPreview = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // Bulk write buffers (flushed via AddRange / UpdateRange inside a single 'await using' transaction)
+        var usersToAdd = new List<User>();
+        var usersToUpdate = new Dictionary<Guid, User>();
+        var orgsToAdd = new List<Organization>();
+        var membersToAdd = new List<OrganizationMember>();
+        var mediaToAdd = new List<MediaFile>();
+        var propertiesToAdd = new List<Property>();
+        var roomsToAdd = new List<RoomType>();
 
         var previews = new List<HotelImportRowPreviewDto>();
         var importedCount = 0;
@@ -305,24 +326,21 @@ public sealed class AdminHotelImportService(
                     existingUser = stagedUser;
                     ownerAction = "link_batch_owner";
                 }
-                else
+                else if (existingUsersByEmail.TryGetValue(cleanEmail, out var dbUser))
                 {
-                    existingUser = await userRepository.GetByEmailAsync(cleanEmail, cancellationToken);
-                    if (existingUser is not null)
+                    existingUser = dbUser;
+                    if (existingUser.Audience == UserAudience.InternalStaff)
                     {
-                        if (existingUser.Audience == UserAudience.InternalStaff)
-                        {
-                            errors.Add($"Email '{cleanEmail}' belongs to an internal staff account and cannot own a business.");
-                        }
-                        else
-                        {
-                            ownerAction = "link_existing";
-                        }
+                        errors.Add($"Email '{cleanEmail}' belongs to an internal staff account and cannot own a business.");
                     }
                     else
                     {
-                        ownerAction = seenEmailsForPreview.Add(cleanEmail) ? "create_new" : "link_batch_owner";
+                        ownerAction = "link_existing";
                     }
+                }
+                else
+                {
+                    ownerAction = seenEmailsForPreview.Add(cleanEmail) ? "create_new" : "link_batch_owner";
                 }
             }
 
@@ -443,7 +461,7 @@ public sealed class AdminHotelImportService(
                         Locale = "en",
                         CreatedAt = now
                     };
-                    userRepository.Add(ownerUser);
+                    usersToAdd.Add(ownerUser);
                     stagedUsersByEmail[normalizedEmail] = ownerUser;
                 }
                 else
@@ -451,7 +469,7 @@ public sealed class AdminHotelImportService(
                     if (ownerUser.Audience == UserAudience.PublicUser)
                     {
                         ownerUser.Audience = UserAudience.OrganizationUser;
-                        userRepository.Update(ownerUser);
+                        usersToUpdate[ownerUser.Id] = ownerUser;
                     }
                     stagedUsersByEmail[normalizedEmail] = ownerUser;
                 }
@@ -479,8 +497,8 @@ public sealed class AdminHotelImportService(
                     CreatedAt = now
                 };
 
-                organizationRepository.Add(org);
-                organizationRepository.AddMember(new OrganizationMember
+                orgsToAdd.Add(org);
+                membersToAdd.Add(new OrganizationMember
                 {
                     Id = Guid.NewGuid(),
                     OrganizationId = org.Id,
@@ -493,15 +511,16 @@ public sealed class AdminHotelImportService(
                 });
 
                 // Optional external https:// media links from Excel columns
-                var logoMediaId = CreateExternalMediaIfUrl(row.GetFirst("logo_asset"), org.Id, actor.UserId, MediaCategory.Logo, now);
-                var coverMediaId = CreateExternalMediaIfUrl(row.GetFirst("hotel_cover_photo_asset"), org.Id, actor.UserId, MediaCategory.Cover, now);
-                var licenseMediaId = CreateExternalMediaIfUrl(row.GetFirst("license_scan_asset"), org.Id, actor.UserId, MediaCategory.Document, now);
-                var galleryMediaIds = ExtractExternalMediaUrls(
+                var logoMediaId = StageExternalMediaIfUrl(row.GetFirst("logo_asset"), org.Id, actor.UserId, MediaCategory.Logo, now, mediaToAdd);
+                var coverMediaId = StageExternalMediaIfUrl(row.GetFirst("hotel_cover_photo_asset"), org.Id, actor.UserId, MediaCategory.Cover, now, mediaToAdd);
+                var licenseMediaId = StageExternalMediaIfUrl(row.GetFirst("license_scan_asset"), org.Id, actor.UserId, MediaCategory.Document, now, mediaToAdd);
+                var galleryMediaIds = StageExternalMediaUrls(
                     row.GetAll("hotel_gallery_photo", "exterior_facilities_photos"),
                     org.Id,
                     actor.UserId,
                     MediaCategory.Gallery,
-                    now);
+                    now,
+                    mediaToAdd);
 
                 if (logoMediaId.HasValue)
                 {
@@ -551,7 +570,7 @@ public sealed class AdminHotelImportService(
                     CreatedAt = now
                 };
 
-                hotelRepository.AddProperty(property);
+                propertiesToAdd.Add(property);
 
                 foreach (var rRow in linkedRoomRows)
                 {
@@ -567,14 +586,15 @@ public sealed class AdminHotelImportService(
                         "in_room_amenity",
                         InRoomAmenityAliases,
                         optionLookupByGroup);
-                    var roomPhotoIds = ExtractExternalMediaUrls(
+                    var roomPhotoIds = StageExternalMediaUrls(
                         rRow.GetAll("room_photos"),
                         org.Id,
                         actor.UserId,
                         MediaCategory.Gallery,
-                        now);
+                        now,
+                        mediaToAdd);
 
-                    hotelRepository.AddRoomType(new RoomType
+                    roomsToAdd.Add(new RoomType
                     {
                         Id = Guid.NewGuid(),
                         PropertyId = property.Id,
@@ -623,6 +643,16 @@ public sealed class AdminHotelImportService(
 
         if (!dryRun && importedCount > 0)
         {
+            await using var tx = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+            if (usersToAdd.Count > 0) userRepository.AddRange(usersToAdd);
+            if (usersToUpdate.Count > 0) userRepository.UpdateRange(usersToUpdate.Values);
+            if (orgsToAdd.Count > 0) organizationRepository.AddRange(orgsToAdd);
+            if (membersToAdd.Count > 0) organizationRepository.AddMembersRange(membersToAdd);
+            if (mediaToAdd.Count > 0) mediaRepository.AddRange(mediaToAdd);
+            if (propertiesToAdd.Count > 0) hotelRepository.AddPropertiesRange(propertiesToAdd);
+            if (roomsToAdd.Count > 0) hotelRepository.AddRoomTypesRange(roomsToAdd);
+
             auditService.Record(
                 actor.UserId,
                 "organization.hotels_imported",
@@ -636,6 +666,7 @@ public sealed class AdminHotelImportService(
                 });
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
+            await tx.CommitAsync(cancellationToken);
         }
 
         var validRows = previews.Count(p => p.IsValid);
@@ -653,12 +684,13 @@ public sealed class AdminHotelImportService(
             Rows: previews));
     }
 
-    private Guid? CreateExternalMediaIfUrl(
+    private static Guid? StageExternalMediaIfUrl(
         string? raw,
         Guid organizationId,
         Guid actorUserId,
         MediaCategory category,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        List<MediaFile> buffer)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
         var candidate = raw.Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -678,16 +710,17 @@ public sealed class AdminHotelImportService(
             SizeBytes = 0,
             CreatedAt = now
         };
-        mediaRepository.Add(media);
+        buffer.Add(media);
         return media.Id;
     }
 
-    private Guid[] ExtractExternalMediaUrls(
+    private static Guid[] StageExternalMediaUrls(
         IReadOnlyList<string> rawValues,
         Guid organizationId,
         Guid actorUserId,
         MediaCategory category,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        List<MediaFile> buffer)
     {
         var urls = rawValues
             .SelectMany(v => v.Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -713,7 +746,7 @@ public sealed class AdminHotelImportService(
                 SizeBytes = 0,
                 CreatedAt = now
             };
-            mediaRepository.Add(media);
+            buffer.Add(media);
             ids.Add(media.Id);
         }
 

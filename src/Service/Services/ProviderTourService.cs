@@ -71,10 +71,10 @@ public sealed class ProviderTourService(
                 AppError.Validation("region_required", "State / Region (region_id) is required."));
         }
 
-        if ((request.OverviewEn?.Trim().Length ?? 0) > 250 || (request.OverviewMy?.Trim().Length ?? 0) > 250)
+        if ((request.OverviewEn?.Trim().Length ?? 0) > 300 || (request.OverviewMy?.Trim().Length ?? 0) > 300)
         {
             return Result<TourOperatorProfileDto>.Failure(
-                AppError.Validation("overview_too_long", "Company overview must be 250 characters or fewer."));
+                AppError.Validation("overview_too_long", "Company overview must be 300 characters or fewer."));
         }
 
         if (request.DepositPercentage is < 0 or > 100)

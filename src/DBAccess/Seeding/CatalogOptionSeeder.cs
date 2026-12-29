@@ -126,17 +126,9 @@ public static class CatalogOptionSeeder
             .Select(x => $"{x.Group}:{x.Code}")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var added = 0;
-
-        foreach (var row in DefaultOptions)
-        {
-            var key = $"{row.Group}:{row.Code}";
-            if (existingKeys.Contains(key))
-            {
-                continue;
-            }
-
-            db.CatalogOptions.Add(new CatalogOption
+        var toInsert = DefaultOptions
+            .Where(row => !existingKeys.Contains($"{row.Group}:{row.Code}"))
+            .Select(row => new CatalogOption
             {
                 Id = Guid.NewGuid(),
                 Group = row.Group,
@@ -148,14 +140,16 @@ public static class CatalogOptionSeeder
                 SortOrder = row.SortOrder,
                 IsActive = true,
                 CreatedAt = now
-            });
-            added++;
-        }
+            })
+            .ToArray();
 
-        if (added > 0)
+        if (toInsert.Length > 0)
         {
+            await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+            db.CatalogOptions.AddRange(toInsert);
             await db.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Seeded {Count} default catalog options.", added);
+            await tx.CommitAsync(cancellationToken);
+            logger.LogInformation("Seeded {Count} default catalog options.", toInsert.Length);
         }
     }
 }

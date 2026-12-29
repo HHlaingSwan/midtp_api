@@ -59,7 +59,10 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options =>
         {
             options.UseNpgsql(connectionString, npgsql =>
-                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
+            {
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+                npgsql.MaxBatchSize(100);
+            });
             options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
         });
 

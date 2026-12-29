@@ -62,55 +62,50 @@ internal sealed partial class EmailOutboxBackgroundService(
             .OrderBy(e => e.NextAttemptAt)
             .Take(BatchSize)
             .Select(e => e.Id)
+            .ToArrayAsync(stoppingToken);
+
+        if (candidateIds.Length == 0)
+        {
+            return;
+        }
+
+        // Batch-claim all due candidate messages in 1 single set-based UPDATE + 1 batch SELECT
+        var claimNow = clock.UtcNow;
+        var leaseToken = Guid.NewGuid();
+        var leaseUntil = claimNow.Add(LeaseDuration);
+
+        var claimedCount = await dbContext.EmailOutboxMessages
+            .Where(e => candidateIds.Contains(e.Id)
+                && e.Status == EmailOutboxStatus.Pending
+                && e.NextAttemptAt <= claimNow
+                && (e.LeasedUntil == null || e.LeasedUntil < claimNow))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(e => e.LeasedUntil, leaseUntil)
+                    .SetProperty(e => e.LeaseToken, leaseToken)
+                    .SetProperty(e => e.Attempts, e => e.Attempts + 1),
+                stoppingToken);
+
+        if (claimedCount == 0)
+        {
+            return;
+        }
+
+        var claimedMessages = await dbContext.EmailOutboxMessages
+            .AsNoTracking()
+            .Where(e => e.LeaseToken == leaseToken)
+            .OrderBy(e => e.NextAttemptAt)
             .ToListAsync(stoppingToken);
 
-        foreach (var id in candidateIds)
+        var sentIds = new List<Guid>(claimedMessages.Count);
+
+        foreach (var message in claimedMessages)
         {
-            var claimNow = clock.UtcNow;
-            var leaseToken = Guid.NewGuid();
-            var leaseUntil = claimNow.Add(LeaseDuration);
-
-            var claimedCount = await dbContext.EmailOutboxMessages
-                .Where(e => e.Id == id
-                    && e.Status == EmailOutboxStatus.Pending
-                    && e.NextAttemptAt <= claimNow
-                    && (e.LeasedUntil == null || e.LeasedUntil < claimNow))
-                .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(e => e.LeasedUntil, leaseUntil)
-                        .SetProperty(e => e.LeaseToken, leaseToken)
-                        .SetProperty(e => e.Attempts, e => e.Attempts + 1),
-                    stoppingToken);
-
-            if (claimedCount != 1)
-            {
-                continue;
-            }
-
-            var message = await dbContext.EmailOutboxMessages
-                .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Id == id && e.LeaseToken == leaseToken, stoppingToken);
-
-            if (message is null)
-            {
-                continue;
-            }
-
+            var id = message.Id;
             try
             {
                 await transport.DeliverAsync(message.ToEmail, message.Subject, message.Body, stoppingToken);
-
-                var sentAt = clock.UtcNow;
-                await dbContext.EmailOutboxMessages
-                    .Where(e => e.Id == id && e.LeaseToken == leaseToken)
-                    .ExecuteUpdateAsync(
-                        setters => setters
-                            .SetProperty(e => e.Status, EmailOutboxStatus.Sent)
-                            .SetProperty(e => e.SentAt, sentAt)
-                            .SetProperty(e => e.LeasedUntil, (DateTimeOffset?)null)
-                            .SetProperty(e => e.LeaseToken, (Guid?)null)
-                            .SetProperty(e => e.LastError, (string?)null),
-                        CancellationToken.None);
+                sentIds.Add(id);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -162,6 +157,21 @@ internal sealed partial class EmailOutboxBackgroundService(
                     LogEmailRetryScheduled(logger, message.Id, message.Subject, message.Attempts, MaxAttempts, ex);
                 }
             }
+        }
+
+        if (sentIds.Count > 0)
+        {
+            var sentAt = clock.UtcNow;
+            await dbContext.EmailOutboxMessages
+                .Where(e => sentIds.Contains(e.Id) && e.LeaseToken == leaseToken)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(e => e.Status, EmailOutboxStatus.Sent)
+                        .SetProperty(e => e.SentAt, sentAt)
+                        .SetProperty(e => e.LeasedUntil, (DateTimeOffset?)null)
+                        .SetProperty(e => e.LeaseToken, (Guid?)null)
+                        .SetProperty(e => e.LastError, (string?)null),
+                    CancellationToken.None);
         }
     }
 
