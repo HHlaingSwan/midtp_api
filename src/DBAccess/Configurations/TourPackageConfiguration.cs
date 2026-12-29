@@ -21,12 +21,14 @@ internal sealed class TourPackageConfiguration : IEntityTypeConfiguration<TourPa
         builder.Property(p => p.IsFeatured).HasColumnName("is_featured");
         builder.Property(p => p.FeaturedOrder).HasColumnName("featured_order");
 
+        builder.Property(p => p.PackageCode).HasColumnName("package_code").HasMaxLength(64);
         builder.Property(p => p.NameEn).HasColumnName("name_en").HasMaxLength(250).IsRequired();
         builder.Property(p => p.NameMy).HasColumnName("name_my").HasMaxLength(250).IsRequired();
         builder.Property(p => p.DescriptionEn).HasColumnName("description_en");
         builder.Property(p => p.DescriptionMy).HasColumnName("description_my");
 
         builder.Property(p => p.TourType).HasColumnName("tour_type").HasMaxLength(100);
+        builder.Property(p => p.DepartureType).HasColumnName("departure_type").HasMaxLength(40);
         builder.Property(p => p.DurationDays).HasColumnName("duration_days");
         builder.Property(p => p.DurationNights).HasColumnName("duration_nights");
         builder.Property(p => p.PriceAmount).HasColumnName("price_amount").HasPrecision(18, 2);
@@ -36,12 +38,14 @@ internal sealed class TourPackageConfiguration : IEntityTypeConfiguration<TourPa
         builder.Property(p => p.MaxPax).HasColumnName("max_pax");
 
         builder.Property(p => p.DestinationRegionIds).HasColumnName("destination_region_ids").HasColumnType("uuid[]");
+        builder.Property(p => p.AvailableLanguages).HasColumnName("available_languages").HasColumnType("text[]");
         builder.Property(p => p.ItineraryJson).HasColumnName("itinerary_json").HasColumnType("jsonb");
         builder.Property(p => p.Inclusions).HasColumnName("inclusions").HasColumnType("text[]");
         builder.Property(p => p.Exclusions).HasColumnName("exclusions").HasColumnType("text[]");
 
         builder.Property(p => p.CoverMediaId).HasColumnName("cover_media_id");
         builder.Property(p => p.GalleryMediaIds).HasColumnName("gallery_media_ids").HasColumnType("uuid[]");
+        builder.Property(p => p.PromoVideoUrl).HasColumnName("promo_video_url").HasMaxLength(500);
 
         builder.Property(p => p.ReviewNote).HasColumnName("review_note").HasMaxLength(1000);
         builder.Property(p => p.SubmittedAt).HasColumnName("submitted_at");

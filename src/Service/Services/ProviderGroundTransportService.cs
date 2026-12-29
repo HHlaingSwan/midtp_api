@@ -46,6 +46,8 @@ public sealed class ProviderGroundTransportService(
             return Result<GroundTransportListingDto>.Failure(AppError.Validation("missing_names", "Both name_en and name_my are required."));
         if (!request.RegionId.HasValue || request.RegionId.Value == Guid.Empty)
             return Result<GroundTransportListingDto>.Failure(AppError.Validation("region_required", "State / Region (region_id) is required."));
+        if ((await transportRepository.ListByOrganizationAsync(organizationId, ct)).Count >= 1)
+            return Result<GroundTransportListingDto>.Failure(AppError.Conflict("listing_limit_reached", "Currently each business account is limited to 1 primary listing."));
 
         var entity = new GroundTransportListing
         {

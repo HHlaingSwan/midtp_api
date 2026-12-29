@@ -28,15 +28,16 @@ public sealed class AdminCatalogController(
         return result.ToActionResult(this);
     }
 
-    [HttpGet("review-queue/Hotel/{listingId:guid}")]
+    [HttpGet("review-queue/{listingKind}/{listingId:guid}")]
     [RequirePermission(PlatformPermissions.CatalogReview)]
-    [ProducesResponseType(typeof(PropertyDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetHotelForReview(
+    public async Task<IActionResult> GetListingForReview(
+        string listingKind,
         Guid listingId,
         CancellationToken cancellationToken)
     {
-        var result = await adminCatalogService.GetHotelForReviewAsync(listingId, cancellationToken);
+        var result = await adminCatalogService.GetListingForReviewAsync(listingKind, listingId, cancellationToken);
         return result.ToActionResult(this);
     }
 

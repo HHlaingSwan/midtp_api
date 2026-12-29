@@ -22,12 +22,14 @@ public sealed class TourPackage : ICatalogListing
     public bool IsFeatured { get; set; }
     public int? FeaturedOrder { get; set; }
 
+    public string? PackageCode { get; set; }
     public required string NameEn { get; set; }
     public required string NameMy { get; set; }
     public string? DescriptionEn { get; set; }
     public string? DescriptionMy { get; set; }
 
     public string? TourType { get; set; }
+    public string? DepartureType { get; set; }
     public int DurationDays { get; set; } = 1;
     public int DurationNights { get; set; }
     public decimal PriceAmount { get; set; }
@@ -37,12 +39,14 @@ public sealed class TourPackage : ICatalogListing
     public int MaxPax { get; set; } = 10;
 
     public Guid[] DestinationRegionIds { get; set; } = [];
+    public string[] AvailableLanguages { get; set; } = [];
     public string? ItineraryJson { get; set; }
     public string[] Inclusions { get; set; } = [];
     public string[] Exclusions { get; set; } = [];
 
     public Guid? CoverMediaId { get; set; }
     public Guid[] GalleryMediaIds { get; set; } = [];
+    public string? PromoVideoUrl { get; set; }
 
     public string? ReviewNote { get; set; }
     public DateTimeOffset? SubmittedAt { get; set; }

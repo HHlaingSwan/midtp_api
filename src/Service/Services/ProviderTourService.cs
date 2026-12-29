@@ -71,6 +71,18 @@ public sealed class ProviderTourService(
                 AppError.Validation("region_required", "State / Region (region_id) is required."));
         }
 
+        if ((request.OverviewEn?.Trim().Length ?? 0) > 250 || (request.OverviewMy?.Trim().Length ?? 0) > 250)
+        {
+            return Result<TourOperatorProfileDto>.Failure(
+                AppError.Validation("overview_too_long", "Company overview must be 250 characters or fewer."));
+        }
+
+        if (request.DepositPercentage is < 0 or > 100)
+        {
+            return Result<TourOperatorProfileDto>.Failure(
+                AppError.Validation("invalid_deposit_percentage", "Booking deposit percentage must be between 0 and 100."));
+        }
+
         var profile = await tourRepository.GetOperatorProfileByOrganizationAsync(organizationId, cancellationToken);
         var isNew = profile is null;
 
@@ -93,21 +105,47 @@ public sealed class ProviderTourService(
         profile.TownshipId = request.TownshipId;
         profile.NameEn = request.NameEn.Trim();
         profile.NameMy = request.NameMy.Trim();
+        profile.RegisteredNameEn = CatalogWorkflow.TrimOrNull(request.RegisteredNameEn);
+        profile.RegisteredNameMy = CatalogWorkflow.TrimOrNull(request.RegisteredNameMy);
+        profile.YearEstablished = request.YearEstablished;
+        profile.OperatorCategories = CatalogWorkflow.CleanStrings(request.OperatorCategories);
+        profile.OverviewEn = CatalogWorkflow.TrimOrNull(request.OverviewEn);
+        profile.OverviewMy = CatalogWorkflow.TrimOrNull(request.OverviewMy);
         profile.DescriptionEn = CatalogWorkflow.TrimOrNull(request.DescriptionEn);
         profile.DescriptionMy = CatalogWorkflow.TrimOrNull(request.DescriptionMy);
         profile.LicenseNumber = CatalogWorkflow.TrimOrNull(request.LicenseNumber);
+        profile.LicenseExpiryDate = request.LicenseExpiryDate;
+        profile.DicaRegistrationNumber = CatalogWorkflow.TrimOrNull(request.DicaRegistrationNumber);
+        profile.DicaExpiryDate = request.DicaExpiryDate;
+        profile.AssociationMemberships = CatalogWorkflow.CleanStrings(request.AssociationMemberships);
+        profile.OtherAssociations = CatalogWorkflow.TrimOrNull(request.OtherAssociations);
+        profile.HasPublicLiabilityInsurance = request.HasPublicLiabilityInsurance;
+        profile.HasTravelAccidentInsurance = request.HasTravelAccidentInsurance;
         profile.AddressEn = CatalogWorkflow.TrimOrNull(request.AddressEn);
         profile.AddressMy = CatalogWorkflow.TrimOrNull(request.AddressMy);
         profile.Latitude = request.Latitude;
         profile.Longitude = request.Longitude;
         profile.Phone = CatalogWorkflow.TrimOrNull(request.Phone);
         profile.Email = CatalogWorkflow.TrimOrNull(request.Email);
+        profile.SupportEmail = CatalogWorkflow.TrimOrNull(request.SupportEmail);
         profile.Website = CatalogWorkflow.TrimOrNull(request.Website);
+        profile.SocialLinksJson = CatalogMappings.SerializeJson(request.SocialLinks);
         profile.OperatingRegionIds = CatalogWorkflow.CleanGuids(request.OperatingRegionIds);
         profile.Languages = CatalogWorkflow.CleanStrings(request.Languages);
         profile.Specialties = CatalogWorkflow.CleanStrings(request.Specialties);
+        profile.ServiceOfferings = CatalogWorkflow.CleanStrings(request.ServiceOfferings);
+        profile.DepositPercentage = request.DepositPercentage;
+        profile.CancellationPolicy = CatalogWorkflow.TrimOrNull(request.CancellationPolicy);
+        profile.PaymentMethods = CatalogWorkflow.CleanStrings(request.PaymentMethods);
+        profile.LogoMediaId = request.LogoMediaId;
         profile.CoverMediaId = request.CoverMediaId;
         profile.GalleryMediaIds = CatalogWorkflow.CleanGuids(request.GalleryMediaIds);
+        profile.PromoVideoUrl = CatalogWorkflow.TrimOrNull(request.PromoVideoUrl);
+        profile.RegionalLicenseMediaId = request.RegionalLicenseMediaId;
+        profile.UmtaLicenseMediaId = request.UmtaLicenseMediaId;
+        profile.MinistryLicenseMediaId = request.MinistryLicenseMediaId;
+        profile.DicaLicenseMediaId = request.DicaLicenseMediaId;
+        profile.UmtaMemberCardMediaId = request.UmtaMemberCardMediaId;
 
         if (isNew)
         {
@@ -151,6 +189,18 @@ public sealed class ProviderTourService(
                 AppError.NotFound("operator_profile_not_found", "Tour operator profile was not found."));
         }
 
+        if (!profile.CoverMediaId.HasValue)
+        {
+            return Result<TourOperatorProfileDto>.Failure(
+                AppError.Validation("cover_photo_required", "A high-resolution tour cover photo is required before submitting."));
+        }
+
+        if (string.IsNullOrWhiteSpace(profile.LicenseNumber))
+        {
+            return Result<TourOperatorProfileDto>.Failure(
+                AppError.Validation("license_number_required", "Tour business license number (DHT) is required before submitting."));
+        }
+
         var transition = CatalogWorkflow.SubmitForReview(profile, clock.UtcNow);
         if (transition.IsFailure)
         {
@@ -160,6 +210,48 @@ public sealed class ProviderTourService(
         tourRepository.UpdateOperatorProfile(profile);
         auditService.Record(userId, "catalog.submitted", "TourOperator", profile.Id.ToString("D"), details: new { profile.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<TourOperatorProfileDto>.Success(profile.ToDto());
+    }
+
+    public async Task<Result<TourOperatorProfileDto>> WithdrawOperatorProfileAsync(
+        Guid userId,
+        Guid organizationId,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            OrganizationPermissions.CatalogSubmit,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result<TourOperatorProfileDto>.Failure(access.Error!.Value);
+        }
+
+        var profile = await tourRepository.GetOperatorProfileByOrganizationAsync(organizationId, cancellationToken);
+        if (profile is null)
+        {
+            return Result<TourOperatorProfileDto>.Failure(
+                AppError.NotFound("operator_profile_not_found", "Tour operator profile was not found."));
+        }
+
+        var wasPublished = profile.Status == ListingStatus.Published;
+        var transition = CatalogWorkflow.WithdrawSubmission(profile);
+        if (transition.IsFailure)
+        {
+            return Result<TourOperatorProfileDto>.Failure(transition.Error!.Value);
+        }
+
+        tourRepository.UpdateOperatorProfile(profile);
+        auditService.Record(userId, "catalog.withdrawn", "TourOperator", profile.Id.ToString("D"), details: new { profile.NameEn });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (wasPublished)
+        {
+            await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
+        }
 
         return Result<TourOperatorProfileDto>.Success(profile.ToDto());
     }
@@ -388,6 +480,45 @@ public sealed class ProviderTourService(
         return Result<TourPackageDto>.Success(pkg.ToDto());
     }
 
+    public async Task<Result> DeletePackageAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid packageId,
+        CancellationToken cancellationToken = default)
+    {
+        var access = await accessGuard.AuthorizeAsync(
+            userId,
+            organizationId,
+            StakeholderCategory.TourOperator,
+            OrganizationPermissions.CatalogEdit,
+            cancellationToken: cancellationToken);
+
+        if (access.IsFailure)
+        {
+            return Result.Failure(access.Error!.Value);
+        }
+
+        var pkg = await tourRepository.GetPackageByIdAsync(packageId, cancellationToken);
+        if (pkg is null || pkg.OrganizationId != organizationId)
+        {
+            return Result.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."));
+        }
+
+        if (pkg.Status is ListingStatus.Published or ListingStatus.PendingReview)
+        {
+            return Result.Failure(
+                AppError.Conflict(
+                    "cannot_delete_active_package",
+                    "Withdraw the tour package back to Draft before deleting it."));
+        }
+
+        tourRepository.RemovePackage(pkg);
+        auditService.Record(userId, "catalog.package_deleted", "TourPackage", pkg.Id.ToString("D"), details: new { pkg.NameEn });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+
     private static Result ValidatePackageInput(WriteTourPackageRequest request, out TourPriceBasis priceBasis)
     {
         priceBasis = TourPriceBasis.PerPerson;
@@ -424,9 +555,11 @@ public sealed class ProviderTourService(
     {
         pkg.RegionId = request.RegionId;
         pkg.TownshipId = request.TownshipId;
+        pkg.PackageCode = CatalogWorkflow.TrimOrNull(request.PackageCode);
         pkg.DescriptionEn = CatalogWorkflow.TrimOrNull(request.DescriptionEn);
         pkg.DescriptionMy = CatalogWorkflow.TrimOrNull(request.DescriptionMy);
         pkg.TourType = CatalogWorkflow.TrimOrNull(request.TourType);
+        pkg.DepartureType = CatalogWorkflow.TrimOrNull(request.DepartureType);
         pkg.DurationDays = request.DurationDays;
         pkg.DurationNights = request.DurationNights;
         pkg.PriceAmount = request.PriceAmount;
@@ -435,10 +568,12 @@ public sealed class ProviderTourService(
         pkg.MinPax = request.MinPax;
         pkg.MaxPax = request.MaxPax;
         pkg.DestinationRegionIds = CatalogWorkflow.CleanGuids(request.DestinationRegionIds);
+        pkg.AvailableLanguages = CatalogWorkflow.CleanStrings(request.AvailableLanguages);
         pkg.ItineraryJson = CatalogMappings.SerializeJson(request.Itinerary ?? []);
         pkg.Inclusions = CatalogWorkflow.CleanStrings(request.Inclusions);
         pkg.Exclusions = CatalogWorkflow.CleanStrings(request.Exclusions);
         pkg.CoverMediaId = request.CoverMediaId;
         pkg.GalleryMediaIds = CatalogWorkflow.CleanGuids(request.GalleryMediaIds);
+        pkg.PromoVideoUrl = CatalogWorkflow.TrimOrNull(request.PromoVideoUrl);
     }
 }

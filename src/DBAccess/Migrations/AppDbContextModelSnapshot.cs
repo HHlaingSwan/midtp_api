@@ -978,6 +978,16 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.PrimitiveCollection<string[]>("AcceptedGroupTypes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("accepted_group_types");
+
+                    b.PrimitiveCollection<string[]>("AssociationMemberships")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("association_memberships");
+
                     b.Property<Guid?>("CoverMediaId")
                         .HasColumnType("uuid")
                         .HasColumnName("cover_media_id");
@@ -1005,6 +1015,11 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("text")
                         .HasColumnName("description_my");
 
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("display_name");
+
                     b.Property<string>("Email")
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
@@ -1018,24 +1033,73 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("featured_order");
 
+                    b.PrimitiveCollection<string[]>("FeeInclusions")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("fee_inclusions");
+
+                    b.Property<bool>("FirstAidCertified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("first_aid_certified");
+
+                    b.Property<string>("FirstAidExpiryMonth")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("first_aid_expiry_month");
+
+                    b.Property<string>("FirstAidIssuer")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("first_aid_issuer");
+
+                    b.Property<short?>("FullDayMaxHours")
+                        .HasColumnType("smallint")
+                        .HasColumnName("full_day_max_hours");
+
                     b.PrimitiveCollection<Guid[]>("GalleryMediaIds")
                         .IsRequired()
                         .HasColumnType("uuid[]")
                         .HasColumnName("gallery_media_ids");
+
+                    b.Property<string>("Gender")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("gender");
+
+                    b.Property<short?>("HalfDayMaxHours")
+                        .HasColumnType("smallint")
+                        .HasColumnName("half_day_max_hours");
 
                     b.Property<decimal?>("HalfDayRate")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("half_day_rate");
 
+                    b.Property<string>("IntroVideoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("intro_video_url");
+
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("boolean")
                         .HasColumnName("is_featured");
+
+                    b.Property<string>("LanguageProficienciesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("language_proficiencies_json");
 
                     b.PrimitiveCollection<string[]>("Languages")
                         .IsRequired()
                         .HasColumnType("text[]")
                         .HasColumnName("languages");
+
+                    b.Property<DateOnly?>("LicenseExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("license_expiry_date");
+
+                    b.Property<Guid?>("LicenseMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("license_media_id");
 
                     b.Property<string>("LicenseNumber")
                         .HasMaxLength(128)
@@ -1068,6 +1132,21 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 
+                    b.Property<string>("OtherLanguages")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("other_languages");
+
+                    b.Property<decimal?>("OvertimeHourlyRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("overtime_hourly_rate");
+
+                    b.PrimitiveCollection<string[]>("PaymentMethods")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("payment_methods");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -1089,6 +1168,16 @@ namespace Idtp.DBAccess.Migrations
                     b.Property<string>("ServicePackagesJson")
                         .HasColumnType("jsonb")
                         .HasColumnName("service_packages_json");
+
+                    b.Property<string>("ShortBioEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("short_bio_en");
+
+                    b.Property<string>("ShortBioMy")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("short_bio_my");
 
                     b.Property<string>("SocialLinksJson")
                         .HasColumnType("jsonb")
@@ -2586,6 +2675,16 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("address_my");
 
+                    b.PrimitiveCollection<string[]>("AssociationMemberships")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("association_memberships");
+
+                    b.Property<string>("CancellationPolicy")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("cancellation_policy");
+
                     b.Property<Guid?>("CoverMediaId")
                         .HasColumnType("uuid")
                         .HasColumnName("cover_media_id");
@@ -2594,6 +2693,10 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<short?>("DepositPercentage")
+                        .HasColumnType("smallint")
+                        .HasColumnName("deposit_percentage");
+
                     b.Property<string>("DescriptionEn")
                         .HasColumnType("text")
                         .HasColumnName("description_en");
@@ -2601,6 +2704,19 @@ namespace Idtp.DBAccess.Migrations
                     b.Property<string>("DescriptionMy")
                         .HasColumnType("text")
                         .HasColumnName("description_my");
+
+                    b.Property<DateOnly?>("DicaExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("dica_expiry_date");
+
+                    b.Property<Guid?>("DicaLicenseMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dica_license_media_id");
+
+                    b.Property<string>("DicaRegistrationNumber")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("dica_registration_number");
 
                     b.Property<string>("Email")
                         .HasMaxLength(254)
@@ -2616,6 +2732,14 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("uuid[]")
                         .HasColumnName("gallery_media_ids");
 
+                    b.Property<bool>("HasPublicLiabilityInsurance")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_public_liability_insurance");
+
+                    b.Property<bool>("HasTravelAccidentInsurance")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_travel_accident_insurance");
+
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("boolean")
                         .HasColumnName("is_featured");
@@ -2630,15 +2754,27 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("latitude");
 
+                    b.Property<DateOnly?>("LicenseExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("license_expiry_date");
+
                     b.Property<string>("LicenseNumber")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("license_number");
 
+                    b.Property<Guid?>("LogoMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_media_id");
+
                     b.Property<decimal?>("Longitude")
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("longitude");
+
+                    b.Property<Guid?>("MinistryLicenseMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ministry_license_media_id");
 
                     b.Property<string>("NameEn")
                         .IsRequired()
@@ -2657,14 +2793,44 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("uuid[]")
                         .HasColumnName("operating_region_ids");
 
+                    b.PrimitiveCollection<string[]>("OperatorCategories")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("operator_categories");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
+
+                    b.Property<string>("OtherAssociations")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("other_associations");
+
+                    b.Property<string>("OverviewEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("overview_en");
+
+                    b.Property<string>("OverviewMy")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("overview_my");
+
+                    b.PrimitiveCollection<string[]>("PaymentMethods")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("payment_methods");
 
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("phone");
+
+                    b.Property<string>("PromoVideoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("promo_video_url");
 
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2674,10 +2840,29 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("region_id");
 
+                    b.Property<Guid?>("RegionalLicenseMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("regional_license_media_id");
+
+                    b.Property<string>("RegisteredNameEn")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("registered_name_en");
+
+                    b.Property<string>("RegisteredNameMy")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("registered_name_my");
+
                     b.Property<string>("ReviewNote")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("review_note");
+
+                    b.PrimitiveCollection<string[]>("ServiceOfferings")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("service_offerings");
 
                     b.Property<string>("SocialLinksJson")
                         .HasColumnType("jsonb")
@@ -2698,9 +2883,22 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("submitted_at");
 
+                    b.Property<string>("SupportEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("support_email");
+
                     b.Property<Guid?>("TownshipId")
                         .HasColumnType("uuid")
                         .HasColumnName("township_id");
+
+                    b.Property<Guid?>("UmtaLicenseMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("umta_license_media_id");
+
+                    b.Property<Guid?>("UmtaMemberCardMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("umta_member_card_media_id");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2716,6 +2914,10 @@ namespace Idtp.DBAccess.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("website");
+
+                    b.Property<short?>("YearEstablished")
+                        .HasColumnType("smallint")
+                        .HasColumnName("year_established");
 
                     b.HasKey("Id");
 
@@ -2738,6 +2940,11 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.PrimitiveCollection<string[]>("AvailableLanguages")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("available_languages");
+
                     b.Property<Guid?>("CoverMediaId")
                         .HasColumnType("uuid")
                         .HasColumnName("cover_media_id");
@@ -2751,6 +2958,11 @@ namespace Idtp.DBAccess.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
+
+                    b.Property<string>("DepartureType")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("departure_type");
 
                     b.Property<string>("DescriptionEn")
                         .HasColumnType("text")
@@ -2828,6 +3040,11 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 
+                    b.Property<string>("PackageCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("package_code");
+
                     b.Property<decimal>("PriceAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -2838,6 +3055,11 @@ namespace Idtp.DBAccess.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)")
                         .HasColumnName("price_basis");
+
+                    b.Property<string>("PromoVideoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("promo_video_url");
 
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")

@@ -108,17 +108,17 @@ public sealed record UpdateOrganizationMemberRequest(
 public sealed record CreateAdminOrganizationRequest(
     string Category,
     string LegalNameEn,
-    string LegalNameMy,
-    string LicenseNumber,
-    short YearEstablished,
     string OwnerEmail,
     string OwnerDisplayName,
+    string? LegalNameMy = null,
+    string? LicenseNumber = null,
+    short? YearEstablished = null,
     string? OwnerPassword = null,
     bool VerifyImmediately = false);
 
 public sealed record UpdateAdminOrganizationRequest(
     string LegalNameEn,
-    string LegalNameMy,
+    string? LegalNameMy,
     string? DisplayNameEn,
     string? DisplayNameMy,
     short? YearEstablished,

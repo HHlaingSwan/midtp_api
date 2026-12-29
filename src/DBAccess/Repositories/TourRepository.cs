@@ -150,4 +150,6 @@ internal sealed class TourRepository(AppDbContext dbContext) : ITourRepository
     public void AddPackage(TourPackage package) => dbContext.TourPackages.Add(package);
 
     public void UpdatePackage(TourPackage package) => dbContext.TourPackages.Update(package);
+
+    public void RemovePackage(TourPackage package) => dbContext.TourPackages.Remove(package);
 }

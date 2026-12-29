@@ -46,6 +46,15 @@ public sealed class ProviderToursController(
         return result.ToActionResult(this, "Tour operator profile submitted to the Ministry review queue.");
     }
 
+    [HttpPost("operator-profile/withdraw")]
+    [ProducesResponseType(typeof(TourOperatorProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> WithdrawOperatorProfile(Guid organizationId, CancellationToken cancellationToken)
+    {
+        var result = await tourService.WithdrawOperatorProfileAsync(currentUser.UserId, organizationId, cancellationToken);
+        return result.ToActionResult(this, "Tour operator profile returned to Draft.");
+    }
+
     [HttpGet("tour-packages")]
     [ProducesResponseType(typeof(IReadOnlyList<TourPackageDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListPackages(Guid organizationId, CancellationToken cancellationToken)
@@ -113,5 +122,18 @@ public sealed class ProviderToursController(
     {
         var result = await tourService.WithdrawPackageAsync(currentUser.UserId, organizationId, packageId, cancellationToken);
         return result.ToActionResult(this, "Tour package returned to Draft.");
+    }
+
+    [HttpDelete("tour-packages/{packageId:guid}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeletePackage(
+        Guid organizationId,
+        Guid packageId,
+        CancellationToken cancellationToken)
+    {
+        var result = await tourService.DeletePackageAsync(currentUser.UserId, organizationId, packageId, cancellationToken);
+        return result.ToActionResult(this, "Tour package deleted successfully.");
     }
 }

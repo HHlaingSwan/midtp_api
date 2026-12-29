@@ -16,6 +16,7 @@ namespace Idtp.Controller.Controllers;
 [RequirePermission(PlatformPermissions.OrganizationsManage)]
 public sealed class AdminOrganizationsController(
     IAdminOrganizationService adminOrganizationService,
+    IAdminHotelImportService adminHotelImportService,
     ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet]
@@ -111,5 +112,40 @@ public sealed class AdminOrganizationsController(
     {
         var result = await adminOrganizationService.ListMembersAsync(id, cancellationToken);
         return result.ToActionResult(this);
+    }
+
+    [HttpPost("import-hotels")]
+    [RequestSizeLimit(15 * 1024 * 1024)]
+    [ProducesResponseType(typeof(HotelImportResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ImportHotelsExcel(
+        IFormFile file,
+        [FromQuery(Name = "dry_run")] bool dryRun = false,
+        [FromQuery(Name = "verify_immediately")] bool verifyImmediately = true,
+        CancellationToken cancellationToken = default)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(Idtp.Controller.Models.ApiResponse.Fail("Please select a non-empty Excel (.xlsx) file to upload."));
+        }
+
+        if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(Idtp.Controller.Models.ApiResponse.Fail("Only .xlsx Excel workbooks are supported."));
+        }
+
+        await using var stream = file.OpenReadStream();
+        var result = await adminHotelImportService.ImportHotelsFromExcelAsync(
+            currentUser,
+            stream,
+            dryRun,
+            verifyImmediately,
+            cancellationToken);
+
+        var message = dryRun
+            ? "Excel workbook analyzed successfully."
+            : $"Imported {result.Value?.ImportedCount ?? 0} hotel business account(s) successfully.";
+
+        return result.ToActionResult(this, message);
     }
 }

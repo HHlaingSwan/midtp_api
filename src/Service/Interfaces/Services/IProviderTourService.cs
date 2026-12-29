@@ -21,6 +21,11 @@ public interface IProviderTourService
         Guid organizationId,
         CancellationToken cancellationToken = default);
 
+    Task<Result<TourOperatorProfileDto>> WithdrawOperatorProfileAsync(
+        Guid userId,
+        Guid organizationId,
+        CancellationToken cancellationToken = default);
+
     Task<Result<IReadOnlyList<TourPackageDto>>> ListPackagesAsync(
         Guid userId,
         Guid organizationId,
@@ -52,6 +57,12 @@ public interface IProviderTourService
         CancellationToken cancellationToken = default);
 
     Task<Result<TourPackageDto>> WithdrawPackageAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid packageId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> DeletePackageAsync(
         Guid userId,
         Guid organizationId,
         Guid packageId,

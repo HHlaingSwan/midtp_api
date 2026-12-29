@@ -96,6 +96,95 @@ public sealed class AdminCatalogService(
         return Result<PropertyDto>.Success(property.ToDto());
     }
 
+    public async Task<Result<object>> GetListingForReviewAsync(
+        string listingKind,
+        Guid listingId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(listingKind))
+        {
+            return Result<object>.Failure(
+                AppError.Validation("missing_listing_kind", "listing_kind is required."));
+        }
+
+        switch (listingKind.Trim().ToLowerInvariant())
+        {
+            case "hotel" or "accommodation" or "property":
+            {
+                var p = await hotelRepository.GetPropertyByIdAsync(listingId, includeRooms: true, cancellationToken);
+                return p is null
+                    ? Result<object>.Failure(AppError.NotFound("hotel_not_found", "Hotel property was not found."))
+                    : Result<object>.Success(p.ToDto());
+            }
+            case "touroperator" or "tour-operator":
+            {
+                var op = await tourRepository.GetOperatorProfileByIdAsync(listingId, cancellationToken);
+                return op is null
+                    ? Result<object>.Failure(AppError.NotFound("tour_operator_not_found", "Tour operator profile was not found."))
+                    : Result<object>.Success(op.ToDto());
+            }
+            case "tourpackage" or "tour-package" or "package":
+            {
+                var pkg = await tourRepository.GetPackageByIdAsync(listingId, cancellationToken);
+                return pkg is null
+                    ? Result<object>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."))
+                    : Result<object>.Success(pkg.ToDto());
+            }
+            case "tourguide" or "tour-guide" or "guide":
+            {
+                var guide = await guideRepository.GetByIdAsync(listingId, cancellationToken);
+                return guide is null
+                    ? Result<object>.Failure(AppError.NotFound("guide_not_found", "Guide profile was not found."))
+                    : Result<object>.Success(guide.ToDto());
+            }
+            case "dining":
+            {
+                var item = await diningRepository.GetByIdAsync(listingId, cancellationToken);
+                return item is null
+                    ? Result<object>.Failure(AppError.NotFound("dining_not_found", "Dining listing was not found."))
+                    : Result<object>.Success(item.ToDto());
+            }
+            case "wellness":
+            {
+                var item = await wellnessRepository.GetByIdAsync(listingId, cancellationToken);
+                return item is null
+                    ? Result<object>.Failure(AppError.NotFound("wellness_not_found", "Wellness listing was not found."))
+                    : Result<object>.Success(item.ToDto());
+            }
+            case "nightlife":
+            {
+                var item = await nightlifeRepository.GetByIdAsync(listingId, cancellationToken);
+                return item is null
+                    ? Result<object>.Failure(AppError.NotFound("nightlife_not_found", "Nightlife listing was not found."))
+                    : Result<object>.Success(item.ToDto());
+            }
+            case "groundtransport" or "ground-transport":
+            {
+                var item = await groundTransportRepository.GetByIdAsync(listingId, cancellationToken);
+                return item is null
+                    ? Result<object>.Failure(AppError.NotFound("transport_not_found", "Ground transport listing was not found."))
+                    : Result<object>.Success(item.ToDto());
+            }
+            case "retail":
+            {
+                var item = await retailRepository.GetByIdAsync(listingId, cancellationToken);
+                return item is null
+                    ? Result<object>.Failure(AppError.NotFound("retail_not_found", "Retail listing was not found."))
+                    : Result<object>.Success(item.ToDto());
+            }
+            case "eventorganizer" or "event-organizer":
+            {
+                var item = await eventOrganizerRepository.GetByIdAsync(listingId, cancellationToken);
+                return item is null
+                    ? Result<object>.Failure(AppError.NotFound("event_organizer_not_found", "Event organizer listing was not found."))
+                    : Result<object>.Success(item.ToDto());
+            }
+            default:
+                return Result<object>.Failure(
+                    AppError.Validation("unknown_listing_kind", $"Unsupported listing kind '{listingKind}'."));
+        }
+    }
+
     public async Task<Result> ReviewListingAsync(
         string listingKind,
         Guid listingId,

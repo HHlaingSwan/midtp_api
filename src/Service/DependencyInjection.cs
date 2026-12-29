@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IOrganizationAccessGuard, OrganizationAccessGuard>();
         services.AddScoped<IProviderOrganizationService, ProviderOrganizationService>();
         services.AddScoped<IAdminOrganizationService, AdminOrganizationService>();
+        services.AddScoped<IAdminHotelImportService, AdminHotelImportService>();
         services.AddScoped<IMediaService, MediaService>();
         services.AddScoped<ICatalogOptionService, CatalogOptionService>();
         services.AddScoped<IProviderHotelService, ProviderHotelService>();

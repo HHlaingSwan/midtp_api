@@ -31,4 +31,5 @@ public interface ITourRepository
     void UpdateOperatorProfile(TourOperatorProfile profile);
     void AddPackage(TourPackage package);
     void UpdatePackage(TourPackage package);
+    void RemovePackage(TourPackage package);
 }

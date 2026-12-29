@@ -89,6 +89,13 @@ public sealed class ProviderHotelService(
             return Result<PropertyDto>.Failure(validation.Error!.Value);
         }
 
+        var existingCount = (await hotelRepository.ListByOrganizationAsync(organizationId, cancellationToken)).Count;
+        if (existingCount >= 1)
+        {
+            return Result<PropertyDto>.Failure(
+                AppError.Conflict("listing_limit_reached", "Currently each business account is limited to 1 primary property listing."));
+        }
+
         var property = new Property
         {
             Id = Guid.NewGuid(),

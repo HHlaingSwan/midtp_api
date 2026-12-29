@@ -14,6 +14,11 @@ public interface IAdminCatalogService
         Guid listingId,
         CancellationToken cancellationToken = default);
 
+    Task<Result<object>> GetListingForReviewAsync(
+        string listingKind,
+        Guid listingId,
+        CancellationToken cancellationToken = default);
+
     Task<Result> ReviewListingAsync(
         string listingKind,
         Guid listingId,

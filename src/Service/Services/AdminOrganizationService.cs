@@ -88,23 +88,17 @@ public sealed class AdminOrganizationService(
                 AppError.Validation("invalid_category", "A valid stakeholder category is required."));
         }
 
-        if (string.IsNullOrWhiteSpace(request.LegalNameEn) || string.IsNullOrWhiteSpace(request.LegalNameMy))
+        if (string.IsNullOrWhiteSpace(request.LegalNameEn))
         {
             return Result<MutationResultDto>.Failure(
-                AppError.Validation("missing_legal_names", "Both English and Myanmar legal business names are required."));
-        }
-
-        if (string.IsNullOrWhiteSpace(request.LicenseNumber))
-        {
-            return Result<MutationResultDto>.Failure(
-                AppError.Validation("missing_license_number", "License number is required."));
+                AppError.Validation("missing_account_name", "Business account name is required."));
         }
 
         var now = clock.UtcNow;
-        if (request.YearEstablished < 1800 || request.YearEstablished > now.Year + 1)
+        if (request.YearEstablished.HasValue && (request.YearEstablished.Value < 1800 || request.YearEstablished.Value > now.Year + 1))
         {
             return Result<MutationResultDto>.Failure(
-                AppError.Validation("invalid_year_established", $"A valid year established between 1800 and {now.Year + 1} is required."));
+                AppError.Validation("invalid_year_established", $"Year established must be between 1800 and {now.Year + 1}."));
         }
 
         if (string.IsNullOrWhiteSpace(request.OwnerEmail))
@@ -163,15 +157,20 @@ public sealed class AdminOrganizationService(
             userRepository.Add(ownerUser);
         }
 
+        var trimmedNameEn = request.LegalNameEn.Trim();
+        var trimmedNameMy = string.IsNullOrWhiteSpace(request.LegalNameMy)
+            ? trimmedNameEn
+            : request.LegalNameMy.Trim();
+
         var org = new Organization
         {
             Id = Guid.NewGuid(),
             Category = category,
             Status = request.VerifyImmediately ? OrganizationStatus.Verified : OrganizationStatus.PendingVerification,
-            LegalNameEn = request.LegalNameEn.Trim(),
-            LegalNameMy = request.LegalNameMy.Trim(),
+            LegalNameEn = trimmedNameEn,
+            LegalNameMy = trimmedNameMy,
             YearEstablished = request.YearEstablished,
-            LicenseNumber = request.LicenseNumber.Trim(),
+            LicenseNumber = TrimOrNull(request.LicenseNumber),
             CreatedByUserId = actor.UserId,
             ApprovedByUserId = request.VerifyImmediately ? actor.UserId : null,
             ApprovedAt = request.VerifyImmediately ? now : null,
@@ -203,10 +202,10 @@ public sealed class AdminOrganizationService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (string.IsNullOrWhiteSpace(request.LegalNameEn) || string.IsNullOrWhiteSpace(request.LegalNameMy))
+        if (string.IsNullOrWhiteSpace(request.LegalNameEn))
         {
             return Result<MutationResultDto>.Failure(
-                AppError.Validation("missing_legal_names", "Both legal_name_en and legal_name_my are required."));
+                AppError.Validation("missing_account_name", "Business account name is required."));
         }
 
         var org = await organizationRepository.GetByIdAsync(organizationId, cancellationToken);
@@ -224,8 +223,11 @@ public sealed class AdminOrganizationService(
         // Platform admins update official registration metadata only.
         // Storefront profile fields (display name, contact info, address, website, booking toggle)
         // are managed solely by the business owner in the Provider Portal.
-        org.LegalNameEn = request.LegalNameEn.Trim();
-        org.LegalNameMy = request.LegalNameMy.Trim();
+        var updatedNameEn = request.LegalNameEn.Trim();
+        org.LegalNameEn = updatedNameEn;
+        org.LegalNameMy = string.IsNullOrWhiteSpace(request.LegalNameMy)
+            ? updatedNameEn
+            : request.LegalNameMy.Trim();
         org.YearEstablished = request.YearEstablished;
         org.RegionId = request.RegionId;
         org.TownshipId = request.TownshipId;
