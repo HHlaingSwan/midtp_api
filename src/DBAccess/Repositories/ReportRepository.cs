@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using System.Globalization;
 using Idtp.DBAccess.Context;
 using Idtp.Entity.Common;
@@ -11,20 +12,6 @@ namespace Idtp.DBAccess.Repositories;
 
 internal sealed class ReportRepository(AppDbContext dbContext) : IReportRepository
 {
-    private sealed record RawListingRow(
-        string Kind,
-        StakeholderCategory Category,
-        Guid Id,
-        Guid OrganizationId,
-        Guid? RegionId,
-        Guid? TownshipId,
-        string NameEn,
-        string NameMy,
-        ListingStatus Status,
-        bool IsFeatured,
-        DateTimeOffset? PublishedAt,
-        DateTimeOffset CreatedAt);
-
     public async Task<DashboardOverviewDto> GetDashboardOverviewAsync(
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
@@ -92,35 +79,53 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
         int maxRows,
         CancellationToken cancellationToken = default)
     {
-        var regionCodes = await dbContext.Regions
-            .ToDictionaryAsync(r => r.Id, r => r.Code, cancellationToken);
+        const string sql = """
+            SELECT
+                l.kind,
+                l.id,
+                l.organization_id,
+                r.code AS region_code,
+                l.name_en,
+                l.name_my,
+                l.status,
+                l.is_featured,
+                l.published_at,
+                l.created_at
+            FROM v_all_catalog_listings l
+            LEFT JOIN regions r ON r.id = l.region_id
+            WHERE (@kind::text IS NULL OR LOWER(l.kind) = LOWER(@kind::text)
+                   OR (LOWER(@kind::text) = 'touroperator' AND l.kind = 'TourPackage'))
+              AND (@region_id::uuid IS NULL OR l.region_id = @region_id::uuid OR l.township_id = @region_id::uuid)
+              AND (@status::text IS NULL OR l.status = @status::text)
+            ORDER BY l.created_at DESC
+            LIMIT @limit;
+            """;
 
         var rows = new List<CatalogExportRowDto>();
-
-        bool Wants(string kind) =>
-            string.IsNullOrWhiteSpace(listingKind) ||
-            string.Equals(listingKind, kind, StringComparison.OrdinalIgnoreCase);
-
-        if (Wants("Accommodation"))
-            await AppendExportRowsAsync("Accommodation", dbContext.Properties, regionId, status, maxRows, regionCodes, rows, cancellationToken);
-        if ((Wants("TourPackage") || Wants("TourOperator")) && rows.Count < maxRows)
-            await AppendExportRowsAsync("TourPackage", dbContext.TourPackages, regionId, status, maxRows - rows.Count, regionCodes, rows, cancellationToken);
-        if (Wants("TourOperator") && rows.Count < maxRows)
-            await AppendExportRowsAsync("TourOperator", dbContext.TourOperatorProfiles, regionId, status, maxRows - rows.Count, regionCodes, rows, cancellationToken);
-        if (Wants("TourGuide") && rows.Count < maxRows)
-            await AppendExportRowsAsync("TourGuide", dbContext.GuideProfiles, regionId, status, maxRows - rows.Count, regionCodes, rows, cancellationToken);
-        if (Wants("Dining") && rows.Count < maxRows)
-            await AppendExportRowsAsync("Dining", dbContext.DiningListings, regionId, status, maxRows - rows.Count, regionCodes, rows, cancellationToken);
-        if (Wants("Wellness") && rows.Count < maxRows)
-            await AppendExportRowsAsync("Wellness", dbContext.WellnessListings, regionId, status, maxRows - rows.Count, regionCodes, rows, cancellationToken);
-        if (Wants("Nightlife") && rows.Count < maxRows)
-            await AppendExportRowsAsync("Nightlife", dbContext.NightlifeListings, regionId, status, maxRows - rows.Count, regionCodes, rows, cancellationToken);
-        if (Wants("GroundTransport") && rows.Count < maxRows)
-            await AppendExportRowsAsync("GroundTransport", dbContext.GroundTransportListings, regionId, status, maxRows - rows.Count, regionCodes, rows, cancellationToken);
-        if (Wants("Retail") && rows.Count < maxRows)
-            await AppendExportRowsAsync("Retail", dbContext.RetailListings, regionId, status, maxRows - rows.Count, regionCodes, rows, cancellationToken);
-        if (Wants("EventOrganizer") && rows.Count < maxRows)
-            await AppendExportRowsAsync("EventOrganizer", dbContext.EventOrganizerListings, regionId, status, maxRows - rows.Count, regionCodes, rows, cancellationToken);
+        await ExecuteReaderAsync(
+            sql,
+            cmd =>
+            {
+                AddParam(cmd, "@kind", string.IsNullOrWhiteSpace(listingKind) ? null : listingKind.Trim());
+                AddParam(cmd, "@region_id", regionId);
+                AddParam(cmd, "@status", status?.ToString());
+                AddParam(cmd, "@limit", maxRows);
+            },
+            reader =>
+            {
+                rows.Add(new CatalogExportRowDto(
+                    ListingKind: reader.GetString(0),
+                    ListingId: reader.GetGuid(1),
+                    OrganizationId: reader.GetGuid(2),
+                    RegionCode: reader.IsDBNull(3) ? null : reader.GetString(3),
+                    NameEn: reader.GetString(4),
+                    NameMy: reader.GetString(5),
+                    Status: reader.GetString(6),
+                    IsFeatured: reader.GetBoolean(7),
+                    PublishedAt: reader.IsDBNull(8) ? null : reader.GetFieldValue<DateTimeOffset>(8),
+                    CreatedAt: reader.GetFieldValue<DateTimeOffset>(9)));
+            },
+            cancellationToken);
 
         return rows;
     }
@@ -338,20 +343,9 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
                 })
                 .ToDictionaryAsync(x => x.OrganizationId, cancellationToken);
 
-        var listingStats = new Dictionary<Guid, (int Total, int Published)>();
-        if (orgIds.Length > 0)
-        {
-            await AccumulateOrgListingCountsAsync(dbContext.Properties, orgIds, regionId, listingStats, cancellationToken);
-            await AccumulateOrgListingCountsAsync(dbContext.TourOperatorProfiles, orgIds, regionId, listingStats, cancellationToken);
-            await AccumulateOrgListingCountsAsync(dbContext.TourPackages, orgIds, regionId, listingStats, cancellationToken);
-            await AccumulateOrgListingCountsAsync(dbContext.GuideProfiles, orgIds, regionId, listingStats, cancellationToken);
-            await AccumulateOrgListingCountsAsync(dbContext.DiningListings, orgIds, regionId, listingStats, cancellationToken);
-            await AccumulateOrgListingCountsAsync(dbContext.WellnessListings, orgIds, regionId, listingStats, cancellationToken);
-            await AccumulateOrgListingCountsAsync(dbContext.NightlifeListings, orgIds, regionId, listingStats, cancellationToken);
-            await AccumulateOrgListingCountsAsync(dbContext.GroundTransportListings, orgIds, regionId, listingStats, cancellationToken);
-            await AccumulateOrgListingCountsAsync(dbContext.RetailListings, orgIds, regionId, listingStats, cancellationToken);
-            await AccumulateOrgListingCountsAsync(dbContext.EventOrganizerListings, orgIds, regionId, listingStats, cancellationToken);
-        }
+        var listingStats = orgIds.Length == 0
+            ? new Dictionary<Guid, (int Total, int Published)>()
+            : await LoadOrgListingCountsAsync(orgIds, regionId, cancellationToken);
 
         var dtos = orgs
             .Select(o =>
@@ -413,92 +407,100 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        var regions = await dbContext.Regions
-            .Select(r => new { r.Id, r.Code, r.NameEn, r.NameMy })
-            .ToDictionaryAsync(r => r.Id, cancellationToken);
+        const string sql = """
+            WITH booking_stats AS (
+                SELECT
+                    target_id,
+                    COUNT(*)::int AS total_bookings,
+                    COUNT(*) FILTER (WHERE status = 'Confirmed')::int AS confirmed_bookings,
+                    COUNT(*) FILTER (WHERE status = 'Pending' AND expires_at > @now)::int AS pending_bookings,
+                    COALESCE(SUM(units_or_pax) FILTER (WHERE status = 'Confirmed'), 0)::int AS total_units_or_pax,
+                    COALESCE(SUM(total_amount) FILTER (WHERE status = 'Confirmed' AND UPPER(currency) = 'MMK'), 0) AS confirmed_mmk,
+                    COALESCE(SUM(total_amount) FILTER (WHERE status = 'Confirmed' AND UPPER(currency) <> 'MMK'), 0) AS confirmed_usd
+                FROM bookings
+                WHERE organization_id = @org_id
+                  AND (@from_utc::timestamptz IS NULL OR created_at >= @from_utc::timestamptz)
+                  AND (@to_utc::timestamptz IS NULL OR created_at <= @to_utc::timestamptz)
+                GROUP BY target_id
+            ),
+            enquiry_stats AS (
+                SELECT
+                    target_id,
+                    COUNT(*)::int AS total_enquiries
+                FROM enquiries
+                WHERE organization_id = @org_id
+                  AND (@from_utc::timestamptz IS NULL OR created_at >= @from_utc::timestamptz)
+                  AND (@to_utc::timestamptz IS NULL OR created_at <= @to_utc::timestamptz)
+                GROUP BY target_id
+            )
+            SELECT
+                l.kind,
+                l.id,
+                l.organization_id,
+                l.region_id,
+                r.code AS region_code,
+                r.name_en AS region_name_en,
+                r.name_my AS region_name_my,
+                l.name_en,
+                l.name_my,
+                l.status,
+                l.is_featured,
+                COALESCE(b.total_bookings, 0)::int,
+                COALESCE(b.confirmed_bookings, 0)::int,
+                COALESCE(b.pending_bookings, 0)::int,
+                COALESCE(b.total_units_or_pax, 0)::int,
+                COALESCE(b.confirmed_mmk, 0),
+                COALESCE(b.confirmed_usd, 0),
+                COALESCE(e.total_enquiries, 0)::int,
+                l.published_at,
+                l.created_at
+            FROM v_all_catalog_listings l
+            LEFT JOIN regions r ON r.id = l.region_id
+            LEFT JOIN booking_stats b ON b.target_id = l.id
+            LEFT JOIN enquiry_stats e ON e.target_id = l.id
+            WHERE l.organization_id = @org_id
+              AND (@region_id::uuid IS NULL OR l.region_id = @region_id::uuid OR l.township_id = @region_id::uuid)
+            ORDER BY l.created_at DESC;
+            """;
 
-        var rawListings = new List<RawListingRow>();
-        await AppendRawListingsAsync("Accommodation", StakeholderCategory.Accommodation, dbContext.Properties, organizationId, regionId, rawListings, cancellationToken);
-        await AppendRawListingsAsync("TourOperator", StakeholderCategory.TourOperator, dbContext.TourOperatorProfiles, organizationId, regionId, rawListings, cancellationToken);
-        await AppendRawListingsAsync("TourPackage", StakeholderCategory.TourOperator, dbContext.TourPackages, organizationId, regionId, rawListings, cancellationToken);
-        await AppendRawListingsAsync("TourGuide", StakeholderCategory.TourGuide, dbContext.GuideProfiles, organizationId, regionId, rawListings, cancellationToken);
-        await AppendRawListingsAsync("Dining", StakeholderCategory.Dining, dbContext.DiningListings, organizationId, regionId, rawListings, cancellationToken);
-        await AppendRawListingsAsync("Wellness", StakeholderCategory.Wellness, dbContext.WellnessListings, organizationId, regionId, rawListings, cancellationToken);
-        await AppendRawListingsAsync("Nightlife", StakeholderCategory.Nightlife, dbContext.NightlifeListings, organizationId, regionId, rawListings, cancellationToken);
-        await AppendRawListingsAsync("GroundTransport", StakeholderCategory.GroundTransport, dbContext.GroundTransportListings, organizationId, regionId, rawListings, cancellationToken);
-        await AppendRawListingsAsync("Retail", StakeholderCategory.Retail, dbContext.RetailListings, organizationId, regionId, rawListings, cancellationToken);
-        await AppendRawListingsAsync("EventOrganizer", StakeholderCategory.EventOrganizer, dbContext.EventOrganizerListings, organizationId, regionId, rawListings, cancellationToken);
-
-        if (rawListings.Count == 0)
-        {
-            return [];
-        }
-
-        var bookingsQuery = dbContext.Bookings.Where(b => b.OrganizationId == organizationId);
-        if (fromUtc.HasValue) bookingsQuery = bookingsQuery.Where(b => b.CreatedAt >= fromUtc.Value);
-        if (toUtc.HasValue) bookingsQuery = bookingsQuery.Where(b => b.CreatedAt <= toUtc.Value);
-
-        var bookings = await bookingsQuery
-            .Select(b => new
+        var rows = new List<ListingPerformanceReportRowDto>();
+        await ExecuteReaderAsync(
+            sql,
+            cmd =>
             {
-                b.TargetId,
-                b.Status,
-                b.ExpiresAt,
-                b.UnitsOrPax,
-                b.TotalAmount,
-                b.Currency
-            })
-            .ToListAsync(cancellationToken);
-
-        var bookingsByTarget = bookings
-            .GroupBy(b => b.TargetId)
-            .ToDictionary(g => g.Key, g => g.ToArray());
-
-        var enquiriesQuery = dbContext.Enquiries.Where(e => e.OrganizationId == organizationId);
-        if (fromUtc.HasValue) enquiriesQuery = enquiriesQuery.Where(e => e.CreatedAt >= fromUtc.Value);
-        if (toUtc.HasValue) enquiriesQuery = enquiriesQuery.Where(e => e.CreatedAt <= toUtc.Value);
-
-        var enquiryCounts = await enquiriesQuery
-            .GroupBy(e => e.TargetId)
-            .Select(g => new { TargetId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.TargetId, x => x.Count, cancellationToken);
-
-        return rawListings
-            .OrderByDescending(r => r.CreatedAt)
-            .Select(r =>
+                AddParam(cmd, "@org_id", organizationId);
+                AddParam(cmd, "@region_id", regionId);
+                AddParam(cmd, "@from_utc", fromUtc);
+                AddParam(cmd, "@to_utc", toUtc);
+                AddParam(cmd, "@now", now);
+            },
+            reader =>
             {
-                var reg = r.RegionId.HasValue && regions.TryGetValue(r.RegionId.Value, out var rg) ? rg : null;
-                var bList = bookingsByTarget.TryGetValue(r.Id, out var bl) ? bl : [];
-                var confirmed = bList.Where(b => b.Status == BookingStatus.Confirmed).ToArray();
-                var pending = bList.Count(b => b.Status == BookingStatus.Pending && b.ExpiresAt > now);
-                var pax = confirmed.Sum(b => b.UnitsOrPax);
-                var mmk = confirmed.Where(b => string.Equals(b.Currency, "MMK", StringComparison.OrdinalIgnoreCase)).Sum(b => b.TotalAmount);
-                var usd = confirmed.Where(b => !string.Equals(b.Currency, "MMK", StringComparison.OrdinalIgnoreCase)).Sum(b => b.TotalAmount);
-                var eqCount = enquiryCounts.TryGetValue(r.Id, out var ec) ? ec : 0;
+                rows.Add(new ListingPerformanceReportRowDto(
+                    ListingKind: reader.GetString(0),
+                    ListingId: reader.GetGuid(1),
+                    OrganizationId: reader.GetGuid(2),
+                    RegionId: reader.IsDBNull(3) ? null : reader.GetGuid(3),
+                    RegionCode: reader.IsDBNull(4) ? null : reader.GetString(4),
+                    RegionNameEn: reader.IsDBNull(5) ? null : reader.GetString(5),
+                    RegionNameMy: reader.IsDBNull(6) ? null : reader.GetString(6),
+                    NameEn: reader.GetString(7),
+                    NameMy: reader.GetString(8),
+                    Status: reader.GetString(9),
+                    IsFeatured: reader.GetBoolean(10),
+                    TotalBookings: reader.GetInt32(11),
+                    ConfirmedBookings: reader.GetInt32(12),
+                    PendingBookings: reader.GetInt32(13),
+                    TotalUnitsOrPax: reader.GetInt32(14),
+                    ConfirmedAmountMmk: reader.GetDecimal(15),
+                    ConfirmedAmountUsd: reader.GetDecimal(16),
+                    TotalEnquiries: reader.GetInt32(17),
+                    PublishedAt: reader.IsDBNull(18) ? null : reader.GetFieldValue<DateTimeOffset>(18),
+                    CreatedAt: reader.GetFieldValue<DateTimeOffset>(19)));
+            },
+            cancellationToken);
 
-                return new ListingPerformanceReportRowDto(
-                    ListingKind: r.Kind,
-                    ListingId: r.Id,
-                    OrganizationId: r.OrganizationId,
-                    RegionId: r.RegionId,
-                    RegionCode: reg?.Code,
-                    RegionNameEn: reg?.NameEn,
-                    RegionNameMy: reg?.NameMy,
-                    NameEn: r.NameEn,
-                    NameMy: r.NameMy,
-                    Status: r.Status.ToString(),
-                    IsFeatured: r.IsFeatured,
-                    TotalBookings: bList.Length,
-                    ConfirmedBookings: confirmed.Length,
-                    PendingBookings: pending,
-                    TotalUnitsOrPax: pax,
-                    ConfirmedAmountMmk: mmk,
-                    ConfirmedAmountUsd: usd,
-                    TotalEnquiries: eqCount,
-                    PublishedAt: r.PublishedAt,
-                    CreatedAt: r.CreatedAt);
-            })
-            .ToArray();
+        return rows;
     }
 
     public async Task<IReadOnlyList<RegionalReportSummaryRowDto>> GetRegionalSummaryReportAsync(
@@ -508,144 +510,159 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        var stateRegions = await dbContext.Regions
-            .Where(r => r.Level == RegionLevel.StateRegion && r.IsActive)
-            .OrderBy(r => r.SortOrder)
-            .ThenBy(r => r.NameEn)
-            .Select(r => new { r.Id, r.Code, r.NameEn, r.NameMy })
-            .ToListAsync(cancellationToken);
-
-        var rawListings = new List<RawListingRow>();
-        bool IncludeCategory(StakeholderCategory c) => !category.HasValue || category.Value == c;
-
-        if (IncludeCategory(StakeholderCategory.Accommodation))
-            await AppendRawListingsAsync("Accommodation", StakeholderCategory.Accommodation, dbContext.Properties, null, null, rawListings, cancellationToken);
-        if (IncludeCategory(StakeholderCategory.TourOperator))
+        var categoryFilter = category?.ToString();
+        var bookingServiceKind = category switch
         {
-            await AppendRawListingsAsync("TourOperator", StakeholderCategory.TourOperator, dbContext.TourOperatorProfiles, null, null, rawListings, cancellationToken);
-            await AppendRawListingsAsync("TourPackage", StakeholderCategory.TourOperator, dbContext.TourPackages, null, null, rawListings, cancellationToken);
-        }
-        if (IncludeCategory(StakeholderCategory.TourGuide))
-            await AppendRawListingsAsync("TourGuide", StakeholderCategory.TourGuide, dbContext.GuideProfiles, null, null, rawListings, cancellationToken);
-        if (IncludeCategory(StakeholderCategory.Dining))
-            await AppendRawListingsAsync("Dining", StakeholderCategory.Dining, dbContext.DiningListings, null, null, rawListings, cancellationToken);
-        if (IncludeCategory(StakeholderCategory.Wellness))
-            await AppendRawListingsAsync("Wellness", StakeholderCategory.Wellness, dbContext.WellnessListings, null, null, rawListings, cancellationToken);
-        if (IncludeCategory(StakeholderCategory.Nightlife))
-            await AppendRawListingsAsync("Nightlife", StakeholderCategory.Nightlife, dbContext.NightlifeListings, null, null, rawListings, cancellationToken);
-        if (IncludeCategory(StakeholderCategory.GroundTransport))
-            await AppendRawListingsAsync("GroundTransport", StakeholderCategory.GroundTransport, dbContext.GroundTransportListings, null, null, rawListings, cancellationToken);
-        if (IncludeCategory(StakeholderCategory.Retail))
-            await AppendRawListingsAsync("Retail", StakeholderCategory.Retail, dbContext.RetailListings, null, null, rawListings, cancellationToken);
-        if (IncludeCategory(StakeholderCategory.EventOrganizer))
-            await AppendRawListingsAsync("EventOrganizer", StakeholderCategory.EventOrganizer, dbContext.EventOrganizerListings, null, null, rawListings, cancellationToken);
+            StakeholderCategory.Accommodation => nameof(BookingServiceKind.Accommodation),
+            StakeholderCategory.TourOperator => nameof(BookingServiceKind.TourPackage),
+            StakeholderCategory.TourGuide => nameof(BookingServiceKind.TourGuide),
+            null => null,
+            _ => "__NONE__"
+        };
 
-        var listingRegionById = rawListings
-            .Where(l => l.RegionId.HasValue)
-            .ToDictionary(l => l.Id, l => l.RegionId!.Value);
+        const string summarySql = """
+            WITH filtered_listings AS (
+                SELECT id, organization_id, region_id, category, status
+                FROM v_all_catalog_listings
+                WHERE @category::text IS NULL OR category = @category::text
+            ),
+            listing_rollup AS (
+                SELECT
+                    region_id,
+                    COUNT(DISTINCT organization_id)::int AS active_providers,
+                    COUNT(*)::int AS total_listings,
+                    COUNT(*) FILTER (WHERE status = 'Published')::int AS published_listings,
+                    COUNT(*) FILTER (WHERE status = 'PendingReview')::int AS pending_review_listings
+                FROM filtered_listings
+                WHERE region_id IS NOT NULL
+                GROUP BY region_id
+            ),
+            booking_rollup AS (
+                SELECT
+                    COALESCE(b.region_id, fl.region_id) AS region_id,
+                    COUNT(*)::int AS total_bookings,
+                    COUNT(*) FILTER (WHERE b.status = 'Confirmed')::int AS confirmed_bookings,
+                    COUNT(*) FILTER (WHERE b.status = 'Pending' AND b.expires_at > @now)::int AS pending_bookings,
+                    COALESCE(SUM(b.units_or_pax) FILTER (WHERE b.status = 'Confirmed'), 0)::int AS total_units_or_pax,
+                    COALESCE(SUM(b.total_amount) FILTER (WHERE b.status = 'Confirmed' AND UPPER(b.currency) = 'MMK'), 0) AS confirmed_mmk,
+                    COALESCE(SUM(b.total_amount) FILTER (WHERE b.status = 'Confirmed' AND UPPER(b.currency) <> 'MMK'), 0) AS confirmed_usd
+                FROM bookings b
+                LEFT JOIN filtered_listings fl ON fl.id = b.target_id
+                WHERE (@service_kind::text IS NULL OR b.service_kind = @service_kind::text)
+                  AND (@from_utc::timestamptz IS NULL OR b.created_at >= @from_utc::timestamptz)
+                  AND (@to_utc::timestamptz IS NULL OR b.created_at <= @to_utc::timestamptz)
+                  AND COALESCE(b.region_id, fl.region_id) IS NOT NULL
+                GROUP BY COALESCE(b.region_id, fl.region_id)
+            ),
+            enquiry_rollup AS (
+                SELECT
+                    fl.region_id,
+                    COUNT(*)::int AS total_enquiries
+                FROM enquiries e
+                INNER JOIN filtered_listings fl ON fl.id = e.target_id
+                WHERE (@category::text IS NULL OR e.category = @category::text)
+                  AND (@from_utc::timestamptz IS NULL OR e.created_at >= @from_utc::timestamptz)
+                  AND (@to_utc::timestamptz IS NULL OR e.created_at <= @to_utc::timestamptz)
+                  AND fl.region_id IS NOT NULL
+                GROUP BY fl.region_id
+            )
+            SELECT
+                r.id,
+                r.code,
+                r.name_en,
+                r.name_my,
+                COALESCE(lr.active_providers, 0)::int,
+                COALESCE(lr.total_listings, 0)::int,
+                COALESCE(lr.published_listings, 0)::int,
+                COALESCE(lr.pending_review_listings, 0)::int,
+                COALESCE(br.total_bookings, 0)::int,
+                COALESCE(br.confirmed_bookings, 0)::int,
+                COALESCE(br.pending_bookings, 0)::int,
+                COALESCE(br.total_units_or_pax, 0)::int,
+                COALESCE(br.confirmed_mmk, 0),
+                COALESCE(br.confirmed_usd, 0),
+                COALESCE(er.total_enquiries, 0)::int
+            FROM regions r
+            LEFT JOIN listing_rollup lr ON lr.region_id = r.id
+            LEFT JOIN booking_rollup br ON br.region_id = r.id
+            LEFT JOIN enquiry_rollup er ON er.region_id = r.id
+            WHERE r.level = 'StateRegion' AND r.is_active = TRUE
+            ORDER BY r.sort_order, r.name_en;
+            """;
 
-        var bookingsQuery = dbContext.Bookings.AsQueryable();
-        if (category.HasValue)
-        {
-            if (category.Value == StakeholderCategory.Accommodation)
-                bookingsQuery = bookingsQuery.Where(b => b.ServiceKind == BookingServiceKind.Accommodation);
-            else if (category.Value == StakeholderCategory.TourOperator)
-                bookingsQuery = bookingsQuery.Where(b => b.ServiceKind == BookingServiceKind.TourPackage);
-            else if (category.Value == StakeholderCategory.TourGuide)
-                bookingsQuery = bookingsQuery.Where(b => b.ServiceKind == BookingServiceKind.TourGuide);
-            else
-                bookingsQuery = bookingsQuery.Where(_ => false);
-        }
-        if (fromUtc.HasValue) bookingsQuery = bookingsQuery.Where(b => b.CreatedAt >= fromUtc.Value);
-        if (toUtc.HasValue) bookingsQuery = bookingsQuery.Where(b => b.CreatedAt <= toUtc.Value);
+        const string categorySql = """
+            SELECT
+                region_id,
+                category,
+                COUNT(*)::int AS total_listings,
+                COUNT(*) FILTER (WHERE status = 'Published')::int AS published_listings
+            FROM v_all_catalog_listings
+            WHERE region_id IS NOT NULL
+              AND (@category::text IS NULL OR category = @category::text)
+            GROUP BY region_id, category;
+            """;
 
-        var bookings = await bookingsQuery
-            .Select(b => new
+        var breakdownLookup = new Dictionary<(Guid RegionId, string Category), (int Total, int Published)>();
+        await ExecuteReaderAsync(
+            categorySql,
+            cmd => AddParam(cmd, "@category", categoryFilter),
+            reader =>
             {
-                b.RegionId,
-                b.TargetId,
-                b.Status,
-                b.ExpiresAt,
-                b.UnitsOrPax,
-                b.TotalAmount,
-                b.Currency
-            })
-            .ToListAsync(cancellationToken);
+                breakdownLookup[(reader.GetGuid(0), reader.GetString(1))] = (reader.GetInt32(2), reader.GetInt32(3));
+            },
+            cancellationToken);
 
-        var enquiriesQuery = dbContext.Enquiries.AsQueryable();
-        if (category.HasValue) enquiriesQuery = enquiriesQuery.Where(e => e.Category == category.Value);
-        if (fromUtc.HasValue) enquiriesQuery = enquiriesQuery.Where(e => e.CreatedAt >= fromUtc.Value);
-        if (toUtc.HasValue) enquiriesQuery = enquiriesQuery.Where(e => e.CreatedAt <= toUtc.Value);
+        var categoriesToInclude = category.HasValue
+            ? [category.Value]
+            : Enum.GetValues<StakeholderCategory>();
 
-        var enquiries = await enquiriesQuery
-            .Select(e => new { e.TargetId })
-            .ToListAsync(cancellationToken);
-
-        var enquiriesByRegion = enquiries
-            .Select(e => listingRegionById.TryGetValue(e.TargetId, out var rId) ? (Guid?)rId : null)
-            .Where(rId => rId.HasValue)
-            .GroupBy(rId => rId!.Value)
-            .ToDictionary(g => g.Key, g => g.Count());
-
-        var listingsByRegion = rawListings
-            .Where(l => l.RegionId.HasValue)
-            .GroupBy(l => l.RegionId!.Value)
-            .ToDictionary(g => g.Key, g => g.ToArray());
-
-        var bookingsByRegion = bookings
-            .Select(b =>
+        var results = new List<RegionalReportSummaryRowDto>();
+        await ExecuteReaderAsync(
+            summarySql,
+            cmd =>
             {
-                var rId = b.RegionId ?? (listingRegionById.TryGetValue(b.TargetId, out var fallback) ? fallback : (Guid?)null);
-                return new { RegionId = rId, Booking = b };
-            })
-            .Where(x => x.RegionId.HasValue)
-            .GroupBy(x => x.RegionId!.Value)
-            .ToDictionary(g => g.Key, g => g.Select(x => x.Booking).ToArray());
-
-        var allCategories = Enum.GetValues<StakeholderCategory>();
-
-        return stateRegions
-            .Select(reg =>
+                AddParam(cmd, "@category", categoryFilter);
+                AddParam(cmd, "@service_kind", bookingServiceKind);
+                AddParam(cmd, "@from_utc", fromUtc);
+                AddParam(cmd, "@to_utc", toUtc);
+                AddParam(cmd, "@now", now);
+            },
+            reader =>
             {
-                var rListings = listingsByRegion.TryGetValue(reg.Id, out var rl) ? rl : [];
-                var rBookings = bookingsByRegion.TryGetValue(reg.Id, out var rb) ? rb : [];
-                var confirmed = rBookings.Where(b => b.Status == BookingStatus.Confirmed).ToArray();
-                var pendingBookings = rBookings.Count(b => b.Status == BookingStatus.Pending && b.ExpiresAt > now);
-                var pax = confirmed.Sum(b => b.UnitsOrPax);
-                var mmk = confirmed.Where(b => string.Equals(b.Currency, "MMK", StringComparison.OrdinalIgnoreCase)).Sum(b => b.TotalAmount);
-                var usd = confirmed.Where(b => !string.Equals(b.Currency, "MMK", StringComparison.OrdinalIgnoreCase)).Sum(b => b.TotalAmount);
-                var eqCount = enquiriesByRegion.TryGetValue(reg.Id, out var ec) ? ec : 0;
-
-                var catBreakdown = (category.HasValue ? [category.Value] : allCategories)
+                var regionId = reader.GetGuid(0);
+                var catBreakdown = categoriesToInclude
                     .Select(cat =>
                     {
-                        var catRows = rListings.Where(x => x.Category == cat).ToArray();
+                        var key = cat.ToString();
+                        var counts = breakdownLookup.TryGetValue((regionId, key), out var c) ? c : (Total: 0, Published: 0);
                         return new RegionalCategoryBreakdownDto(
-                            Category: cat.ToString(),
-                            TotalListings: catRows.Length,
-                            PublishedListings: catRows.Count(x => x.Status == ListingStatus.Published));
+                            Category: key,
+                            TotalListings: counts.Total,
+                            PublishedListings: counts.Published);
                     })
                     .ToArray();
 
-                return new RegionalReportSummaryRowDto(
-                    RegionId: reg.Id,
-                    RegionCode: reg.Code,
-                    RegionNameEn: reg.NameEn,
-                    RegionNameMy: reg.NameMy,
-                    ActiveProvidersCount: rListings.Select(l => l.OrganizationId).Distinct().Count(),
-                    TotalListings: rListings.Length,
-                    PublishedListings: rListings.Count(l => l.Status == ListingStatus.Published),
-                    PendingReviewListings: rListings.Count(l => l.Status == ListingStatus.PendingReview),
-                    TotalBookings: rBookings.Length,
-                    ConfirmedBookings: confirmed.Length,
-                    PendingBookings: pendingBookings,
-                    TotalUnitsOrPax: pax,
-                    ConfirmedAmountMmk: mmk,
-                    ConfirmedAmountUsd: usd,
-                    TotalEnquiries: eqCount,
-                    Categories: catBreakdown);
-            })
-            .ToArray();
+                results.Add(new RegionalReportSummaryRowDto(
+                    RegionId: regionId,
+                    RegionCode: reader.GetString(1),
+                    RegionNameEn: reader.GetString(2),
+                    RegionNameMy: reader.GetString(3),
+                    ActiveProvidersCount: reader.GetInt32(4),
+                    TotalListings: reader.GetInt32(5),
+                    PublishedListings: reader.GetInt32(6),
+                    PendingReviewListings: reader.GetInt32(7),
+                    TotalBookings: reader.GetInt32(8),
+                    ConfirmedBookings: reader.GetInt32(9),
+                    PendingBookings: reader.GetInt32(10),
+                    TotalUnitsOrPax: reader.GetInt32(11),
+                    ConfirmedAmountMmk: reader.GetDecimal(12),
+                    ConfirmedAmountUsd: reader.GetDecimal(13),
+                    TotalEnquiries: reader.GetInt32(14),
+                    Categories: catBreakdown));
+            },
+            cancellationToken);
+
+        return results;
     }
 
     public async Task<ProviderOrganizationReportDto?> GetProviderOrganizationReportAsync(
@@ -730,108 +747,84 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
         StakeholderCategory? category,
         CancellationToken ct)
     {
-        var ids = new HashSet<Guid>();
-        bool Wants(StakeholderCategory c) => !category.HasValue || category.Value == c;
+        const string sql = """
+            SELECT DISTINCT organization_id
+            FROM v_all_catalog_listings
+            WHERE (region_id = @region_id OR township_id = @region_id)
+              AND (@category::text IS NULL OR category = @category::text);
+            """;
 
-        if (Wants(StakeholderCategory.Accommodation))
-            await AddMatchingOrgIdsAsync(dbContext.Properties, regionId, ids, ct);
-        if (Wants(StakeholderCategory.TourOperator))
-        {
-            await AddMatchingOrgIdsAsync(dbContext.TourOperatorProfiles, regionId, ids, ct);
-            await AddMatchingOrgIdsAsync(dbContext.TourPackages, regionId, ids, ct);
-        }
-        if (Wants(StakeholderCategory.TourGuide))
-            await AddMatchingOrgIdsAsync(dbContext.GuideProfiles, regionId, ids, ct);
-        if (Wants(StakeholderCategory.Dining))
-            await AddMatchingOrgIdsAsync(dbContext.DiningListings, regionId, ids, ct);
-        if (Wants(StakeholderCategory.Wellness))
-            await AddMatchingOrgIdsAsync(dbContext.WellnessListings, regionId, ids, ct);
-        if (Wants(StakeholderCategory.Nightlife))
-            await AddMatchingOrgIdsAsync(dbContext.NightlifeListings, regionId, ids, ct);
-        if (Wants(StakeholderCategory.GroundTransport))
-            await AddMatchingOrgIdsAsync(dbContext.GroundTransportListings, regionId, ids, ct);
-        if (Wants(StakeholderCategory.Retail))
-            await AddMatchingOrgIdsAsync(dbContext.RetailListings, regionId, ids, ct);
-        if (Wants(StakeholderCategory.EventOrganizer))
-            await AddMatchingOrgIdsAsync(dbContext.EventOrganizerListings, regionId, ids, ct);
+        var ids = new HashSet<Guid>();
+        await ExecuteReaderAsync(
+            sql,
+            cmd =>
+            {
+                AddParam(cmd, "@region_id", regionId);
+                AddParam(cmd, "@category", category?.ToString());
+            },
+            reader => ids.Add(reader.GetGuid(0)),
+            ct);
 
         return ids;
     }
 
-    private static async Task AddMatchingOrgIdsAsync<T>(
-        IQueryable<T> set,
-        Guid regionId,
-        HashSet<Guid> target,
-        CancellationToken ct) where T : class, ICatalogListing
-    {
-        var matched = await set
-            .Where(x => x.RegionId == regionId || x.TownshipId == regionId)
-            .Select(x => x.OrganizationId)
-            .Distinct()
-            .ToListAsync(ct);
-
-        foreach (var id in matched)
-        {
-            target.Add(id);
-        }
-    }
-
-    private static async Task AccumulateOrgListingCountsAsync<T>(
-        IQueryable<T> set,
+    private async Task<Dictionary<Guid, (int Total, int Published)>> LoadOrgListingCountsAsync(
         Guid[] orgIds,
         Guid? regionId,
-        Dictionary<Guid, (int Total, int Published)> target,
-        CancellationToken ct) where T : class, ICatalogListing
+        CancellationToken ct)
     {
-        var q = set.Where(x => orgIds.Contains(x.OrganizationId));
-        if (regionId.HasValue)
-        {
-            var rId = regionId.Value;
-            q = q.Where(x => x.RegionId == rId || x.TownshipId == rId);
-        }
+        const string sql = """
+            SELECT
+                organization_id,
+                COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE status = 'Published')::int AS published
+            FROM v_all_catalog_listings
+            WHERE organization_id = ANY(@org_ids)
+              AND (@region_id::uuid IS NULL OR region_id = @region_id::uuid OR township_id = @region_id::uuid)
+            GROUP BY organization_id;
+            """;
 
-        var grouped = await q
-            .GroupBy(x => x.OrganizationId)
-            .Select(g => new
+        var stats = new Dictionary<Guid, (int Total, int Published)>();
+        await ExecuteReaderAsync(
+            sql,
+            cmd =>
             {
-                OrganizationId = g.Key,
-                Total = g.Count(),
-                Published = g.Count(x => x.Status == ListingStatus.Published)
-            })
-            .ToListAsync(ct);
+                AddParam(cmd, "@org_ids", orgIds);
+                AddParam(cmd, "@region_id", regionId);
+            },
+            reader => stats[reader.GetGuid(0)] = (reader.GetInt32(1), reader.GetInt32(2)),
+            ct);
 
-        foreach (var item in grouped)
-        {
-            var prev = target.TryGetValue(item.OrganizationId, out var existing) ? existing : (0, 0);
-            target[item.OrganizationId] = (prev.Item1 + item.Total, prev.Item2 + item.Published);
-        }
+        return stats;
     }
 
     private async Task<List<CategoryStatusCountDto>> LoadAllListingCountsAsync(CancellationToken ct)
     {
         const string sql = """
-            SELECT 'Accommodation' AS kind, status, COUNT(*)::int AS cnt FROM properties GROUP BY status
-            UNION ALL
-            SELECT 'TourOperator', status, COUNT(*)::int FROM tour_operator_profiles GROUP BY status
-            UNION ALL
-            SELECT 'TourPackage', status, COUNT(*)::int FROM tour_packages GROUP BY status
-            UNION ALL
-            SELECT 'TourGuide', status, COUNT(*)::int FROM guide_profiles GROUP BY status
-            UNION ALL
-            SELECT 'Dining', status, COUNT(*)::int FROM dining_listings GROUP BY status
-            UNION ALL
-            SELECT 'Wellness', status, COUNT(*)::int FROM wellness_listings GROUP BY status
-            UNION ALL
-            SELECT 'Nightlife', status, COUNT(*)::int FROM nightlife_listings GROUP BY status
-            UNION ALL
-            SELECT 'GroundTransport', status, COUNT(*)::int FROM ground_transport_listings GROUP BY status
-            UNION ALL
-            SELECT 'Retail', status, COUNT(*)::int FROM retail_listings GROUP BY status
-            UNION ALL
-            SELECT 'EventOrganizer', status, COUNT(*)::int FROM event_organizer_listings GROUP BY status;
+            SELECT kind, status, COUNT(*)::int AS cnt
+            FROM v_all_catalog_listings
+            GROUP BY kind, status;
             """;
 
         var results = new List<CategoryStatusCountDto>();
+        await ExecuteReaderAsync(
+            sql,
+            configure: null,
+            reader => results.Add(new CategoryStatusCountDto(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetInt32(2))),
+            ct);
+
+        return results;
+    }
+
+    private async Task ExecuteReaderAsync(
+        string sql,
+        Action<DbCommand>? configure,
+        Action<DbDataReader> readRow,
+        CancellationToken ct)
+    {
         var conn = dbContext.Database.GetDbConnection();
         var shouldClose = conn.State != ConnectionState.Open;
         if (shouldClose)
@@ -843,13 +836,11 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
         {
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = sql;
+            configure?.Invoke(cmd);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
             {
-                results.Add(new CategoryStatusCountDto(
-                    reader.GetString(0),
-                    reader.GetString(1),
-                    reader.GetInt32(2)));
+                readRow(reader);
             }
         }
         finally
@@ -859,94 +850,13 @@ internal sealed class ReportRepository(AppDbContext dbContext) : IReportReposito
                 await conn.CloseAsync();
             }
         }
-
-        return results;
     }
 
-    private static async Task AppendRawListingsAsync<T>(
-        string kind,
-        StakeholderCategory category,
-        IQueryable<T> set,
-        Guid? organizationId,
-        Guid? regionId,
-        List<RawListingRow> target,
-        CancellationToken ct) where T : class, ICatalogListing
+    private static void AddParam(DbCommand cmd, string name, object? value)
     {
-        var q = set;
-        if (organizationId.HasValue)
-        {
-            q = q.Where(x => x.OrganizationId == organizationId.Value);
-        }
-        if (regionId.HasValue)
-        {
-            var rId = regionId.Value;
-            q = q.Where(x => x.RegionId == rId || x.TownshipId == rId);
-        }
-
-        var rows = await q
-            .Select(x => new RawListingRow(
-                kind,
-                category,
-                x.Id,
-                x.OrganizationId,
-                x.RegionId,
-                x.TownshipId,
-                x.NameEn,
-                x.NameMy,
-                x.Status,
-                x.IsFeatured,
-                x.PublishedAt,
-                x.CreatedAt))
-            .ToListAsync(ct);
-
-        target.AddRange(rows);
-    }
-
-    private static async Task AppendExportRowsAsync<T>(
-        string kind,
-        IQueryable<T> set,
-        Guid? regionId,
-        ListingStatus? status,
-        int limit,
-        Dictionary<Guid, string> regionCodes,
-        List<CatalogExportRowDto> target,
-        CancellationToken ct) where T : class, ICatalogListing
-    {
-        var q = set;
-        if (regionId.HasValue) q = q.Where(x => x.RegionId == regionId.Value || x.TownshipId == regionId.Value);
-        if (status.HasValue) q = q.Where(x => x.Status == status.Value);
-
-        var rows = await q
-            .OrderByDescending(x => x.CreatedAt)
-            .Take(limit)
-            .Select(x => new
-            {
-                x.Id,
-                x.OrganizationId,
-                x.RegionId,
-                x.NameEn,
-                x.NameMy,
-                x.Status,
-                x.IsFeatured,
-                x.PublishedAt,
-                x.CreatedAt
-            })
-            .ToListAsync(ct);
-
-        foreach (var r in rows)
-        {
-            var code = r.RegionId.HasValue && regionCodes.TryGetValue(r.RegionId.Value, out var c) ? c : null;
-            target.Add(new CatalogExportRowDto(
-                kind,
-                r.Id,
-                r.OrganizationId,
-                code,
-                r.NameEn,
-                r.NameMy,
-                r.Status.ToString(),
-                r.IsFeatured,
-                r.PublishedAt,
-                r.CreatedAt));
-        }
+        var param = cmd.CreateParameter();
+        param.ParameterName = name;
+        param.Value = value ?? DBNull.Value;
+        cmd.Parameters.Add(param);
     }
 }

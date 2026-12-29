@@ -400,7 +400,14 @@ public sealed class ProviderTourService(
         return Result<TourPackageDto>.Success(pkg.ToDto());
     }
 
-    public async Task<Result<TourPackageDto>> SubmitPackageAsync(
+    public Task<Result<TourPackageDto>> SubmitPackageAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid packageId,
+        CancellationToken cancellationToken = default) =>
+        PublishPackageAsync(userId, organizationId, packageId, cancellationToken);
+
+    public async Task<Result<TourPackageDto>> PublishPackageAsync(
         Guid userId,
         Guid organizationId,
         Guid packageId,
@@ -425,15 +432,36 @@ public sealed class ProviderTourService(
             return Result<TourPackageDto>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."));
         }
 
-        var transition = CatalogWorkflow.SubmitForReview(pkg, clock.UtcNow);
-        if (transition.IsFailure)
+        if (pkg.Status is not (ListingStatus.Draft or ListingStatus.ReturnedForChanges or ListingStatus.PendingReview))
         {
-            return Result<TourPackageDto>.Failure(transition.Error!.Value);
+            return Result<TourPackageDto>.Failure(AppError.Conflict(
+                "invalid_status_transition",
+                $"Tour package in status '{pkg.Status}' cannot be published."));
         }
 
+        if (string.IsNullOrWhiteSpace(pkg.NameEn) || string.IsNullOrWhiteSpace(pkg.NameMy))
+        {
+            return Result<TourPackageDto>.Failure(AppError.Validation(
+                "bilingual_name_required",
+                "Both English (name_en) and Myanmar (name_my) names are required before publishing."));
+        }
+
+        if (!pkg.RegionId.HasValue || pkg.RegionId.Value == Guid.Empty)
+        {
+            return Result<TourPackageDto>.Failure(AppError.Validation(
+                "region_required",
+                "A State / Region (region_id) is required before publishing a tour package."));
+        }
+
+        var now = clock.UtcNow;
+        pkg.Status = ListingStatus.Published;
+        pkg.PublishedAt = now;
+        pkg.ReviewNote = null;
+
         tourRepository.UpdatePackage(pkg);
-        auditService.Record(userId, "catalog.submitted", "TourPackage", pkg.Id.ToString("D"), details: new { pkg.NameEn });
+        auditService.Record(userId, "catalog.published", "TourPackage", pkg.Id.ToString("D"), details: new { pkg.NameEn });
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await cacheService.BumpNamespaceVersionAsync(CacheNamespaces.Catalog, cancellationToken);
 
         return Result<TourPackageDto>.Success(pkg.ToDto());
     }
@@ -462,12 +490,15 @@ public sealed class ProviderTourService(
             return Result<TourPackageDto>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."));
         }
 
-        var wasPublished = pkg.Status == ListingStatus.Published;
-        var transition = CatalogWorkflow.WithdrawSubmission(pkg);
-        if (transition.IsFailure)
+        if (pkg.Status is not (ListingStatus.PendingReview or ListingStatus.Published))
         {
-            return Result<TourPackageDto>.Failure(transition.Error!.Value);
+            return Result<TourPackageDto>.Failure(AppError.Conflict(
+                "invalid_status_transition",
+                "Only a Published or PendingReview tour package can be returned to Draft."));
         }
+
+        var wasPublished = pkg.Status == ListingStatus.Published;
+        pkg.Status = ListingStatus.Draft;
 
         tourRepository.UpdatePackage(pkg);
         auditService.Record(userId, "catalog.withdrawn", "TourPackage", pkg.Id.ToString("D"), details: new { pkg.NameEn });

@@ -109,7 +109,19 @@ public sealed class ProviderToursController(
         CancellationToken cancellationToken)
     {
         var result = await tourService.SubmitPackageAsync(currentUser.UserId, organizationId, packageId, cancellationToken);
-        return result.ToActionResult(this, "Tour package submitted to the Ministry review queue.");
+        return result.ToActionResult(this, "Tour package published successfully.");
+    }
+
+    [HttpPost("tour-packages/{packageId:guid}/publish")]
+    [ProducesResponseType(typeof(TourPackageDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> PublishPackage(
+        Guid organizationId,
+        Guid packageId,
+        CancellationToken cancellationToken)
+    {
+        var result = await tourService.PublishPackageAsync(currentUser.UserId, organizationId, packageId, cancellationToken);
+        return result.ToActionResult(this, "Tour package published successfully.");
     }
 
     [HttpPost("tour-packages/{packageId:guid}/withdraw")]

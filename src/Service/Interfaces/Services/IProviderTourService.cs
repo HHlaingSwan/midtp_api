@@ -56,6 +56,12 @@ public interface IProviderTourService
         Guid packageId,
         CancellationToken cancellationToken = default);
 
+    Task<Result<TourPackageDto>> PublishPackageAsync(
+        Guid userId,
+        Guid organizationId,
+        Guid packageId,
+        CancellationToken cancellationToken = default);
+
     Task<Result<TourPackageDto>> WithdrawPackageAsync(
         Guid userId,
         Guid organizationId,

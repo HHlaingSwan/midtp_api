@@ -45,10 +45,6 @@ public sealed class AdminCatalogService(
         {
             queue.AddRange((await tourRepository.ListPendingOperatorsAsync(cancellationToken)).Select(x => ToQueueItem("TourOperator", x)));
         }
-        if (Wants("TourPackage"))
-        {
-            queue.AddRange((await tourRepository.ListPendingPackagesAsync(cancellationToken)).Select(x => ToQueueItem("TourPackage", x)));
-        }
         if (Wants("TourGuide"))
         {
             queue.AddRange((await guideRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("TourGuide", x)));
