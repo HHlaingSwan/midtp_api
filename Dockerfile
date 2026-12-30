@@ -22,7 +22,6 @@ RUN dotnet publish src/Controller/Idtp.Controller.csproj \
       --project src/DBAccess/Idtp.DBAccess.csproj \
       --startup-project src/Controller/Idtp.Controller.csproj \
       --configuration Release \
-      --self-contained false \
       -o /app/publish/efbundle
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
