@@ -23,6 +23,8 @@ public sealed class User : IAuditableEntity, IVersionedEntity
     public string Locale { get; set; } = "en";
     public string? NationalityCode { get; set; }
     public Guid? RegionId { get; set; }
+    public Guid[] AssignedRegionIds { get; set; } = [];
+    public string[] AssignedCategories { get; set; } = [];
     public string? Address { get; set; }
 
     public int FailedLoginCount { get; set; }
@@ -72,4 +74,56 @@ public sealed class User : IAuditableEntity, IVersionedEntity
 
     public bool HasPermission(string permission) =>
         IsSuperAdmin || GetEffectivePermissions().Contains(permission, StringComparer.Ordinal);
+
+    public bool CanAccessRegion(Guid? regionId)
+    {
+        if (IsSuperAdmin || AssignedRegionIds is null || AssignedRegionIds.Length == 0)
+        {
+            return true;
+        }
+
+        return regionId.HasValue && AssignedRegionIds.Contains(regionId.Value);
+    }
+
+    public bool CanAccessCategory(string? listingKind)
+    {
+        if (IsSuperAdmin || AssignedCategories is null || AssignedCategories.Length == 0)
+        {
+            return true;
+        }
+
+        var normalized = NormalizeCategory(listingKind);
+        return normalized is not null && AssignedCategories.Contains(normalized, StringComparer.OrdinalIgnoreCase);
+    }
+
+    public static readonly string[] ValidCategories =
+    [
+        "Hotel",
+        "TourOperator",
+        "TourGuide",
+        "Dining",
+        "Wellness",
+        "Nightlife",
+        "GroundTransport",
+        "Retail",
+        "EventOrganizer"
+    ];
+
+    public static string? NormalizeCategory(string? listingKind)
+    {
+        if (string.IsNullOrWhiteSpace(listingKind)) return null;
+        return listingKind.Trim().ToLowerInvariant() switch
+        {
+            "hotel" or "accommodation" or "property" => "Hotel",
+            "touroperator" or "tour-operator" or "operator" or "tourpackage" or "tour-package" or "package" => "TourOperator",
+            "tourguide" or "tour-guide" or "guide" => "TourGuide",
+            "dining" or "restaurant" => "Dining",
+            "wellness" or "spa" => "Wellness",
+            "nightlife" => "Nightlife",
+            "groundtransport" or "ground-transport" or "transport" => "GroundTransport",
+            "retail" or "souvenir" => "Retail",
+            "eventorganizer" or "event-organizer" or "event" => "EventOrganizer",
+            _ => null
+        };
+    }
 }

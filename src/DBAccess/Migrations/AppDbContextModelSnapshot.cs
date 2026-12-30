@@ -353,6 +353,11 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("address_my");
 
+                    b.PrimitiveCollection<string[]>("Amenities")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("amenities");
+
                     b.Property<Guid?>("CoverMediaId")
                         .HasColumnType("uuid")
                         .HasColumnName("cover_media_id");
@@ -379,10 +384,20 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("dietary_options");
 
+                    b.PrimitiveCollection<Guid[]>("DishMediaIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("dish_media_ids");
+
                     b.Property<string>("Email")
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
+
+                    b.Property<string>("EstablishmentCategory")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("establishment_category");
 
                     b.Property<int?>("FeaturedOrder")
                         .HasColumnType("integer")
@@ -393,6 +408,15 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("uuid[]")
                         .HasColumnName("gallery_media_ids");
 
+                    b.Property<bool>("HasPrivateDiningRooms")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_private_dining_rooms");
+
+                    b.PrimitiveCollection<Guid[]>("InteriorMediaIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("interior_media_ids");
+
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("boolean")
                         .HasColumnName("is_featured");
@@ -401,6 +425,23 @@ namespace Idtp.DBAccess.Migrations
                         .HasPrecision(9, 6)
                         .HasColumnType("numeric(9,6)")
                         .HasColumnName("latitude");
+
+                    b.Property<DateOnly?>("LicenseExpiryDate")
+                        .HasColumnType("date")
+                        .HasColumnName("license_expiry_date");
+
+                    b.Property<Guid?>("LicenseMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("license_media_id");
+
+                    b.Property<string>("LicenseNumber")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("license_number");
+
+                    b.Property<Guid?>("LogoMediaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logo_media_id");
 
                     b.Property<decimal?>("Longitude")
                         .HasPrecision(9, 6)
@@ -411,6 +452,11 @@ namespace Idtp.DBAccess.Migrations
                         .IsRequired()
                         .HasColumnType("text[]")
                         .HasColumnName("meal_types");
+
+                    b.PrimitiveCollection<Guid[]>("MenuMediaIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("menu_media_ids");
 
                     b.Property<string>("NameEn")
                         .IsRequired()
@@ -432,6 +478,11 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("organization_id");
 
+                    b.PrimitiveCollection<string[]>("PaymentMethods")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("payment_methods");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -441,6 +492,10 @@ namespace Idtp.DBAccess.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("price_level");
+
+                    b.Property<int?>("PrivateDiningRoomCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("private_dining_room_count");
 
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
@@ -454,6 +509,11 @@ namespace Idtp.DBAccess.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("reservation_available");
 
+                    b.Property<string>("ReservationPolicy")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reservation_policy");
+
                     b.Property<string>("ReviewNote")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -462,6 +522,16 @@ namespace Idtp.DBAccess.Migrations
                     b.Property<int?>("SeatingCapacity")
                         .HasColumnType("integer")
                         .HasColumnName("seating_capacity");
+
+                    b.Property<string>("ShortTeaserEn")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("short_teaser_en");
+
+                    b.Property<string>("ShortTeaserMy")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("short_teaser_my");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -494,6 +564,30 @@ namespace Idtp.DBAccess.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Amenities");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Amenities"), "gin");
+
+                    b.HasIndex("CuisineTypes");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("CuisineTypes"), "gin");
+
+                    b.HasIndex("DishMediaIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("DishMediaIds"), "gin");
+
+                    b.HasIndex("GalleryMediaIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("GalleryMediaIds"), "gin");
+
+                    b.HasIndex("InteriorMediaIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("InteriorMediaIds"), "gin");
+
+                    b.HasIndex("MenuMediaIds");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("MenuMediaIds"), "gin");
+
                     b.HasIndex("OrganizationId");
 
                     b.HasIndex("RegionId");
@@ -501,6 +595,8 @@ namespace Idtp.DBAccess.Migrations
                     b.HasIndex("TownshipId");
 
                     b.HasIndex("Status", "RegionId");
+
+                    b.HasIndex("Status", "IsFeatured", "FeaturedOrder");
 
                     b.ToTable("dining_listings", (string)null);
                 });
@@ -3175,6 +3271,20 @@ namespace Idtp.DBAccess.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("address");
+
+                    b.PrimitiveCollection<string[]>("AssignedCategories")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("assigned_categories")
+                        .HasDefaultValueSql("'{}'::text[]");
+
+                    b.PrimitiveCollection<Guid[]>("AssignedRegionIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("assigned_region_ids")
+                        .HasDefaultValueSql("'{}'::uuid[]");
 
                     b.Property<string>("Audience")
                         .IsRequired()

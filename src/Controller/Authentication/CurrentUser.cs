@@ -41,6 +41,34 @@ public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICur
         Principal?.FindAll(AuthClaims.Permission).Select(c => c.Value).ToHashSet(StringComparer.Ordinal)
         ?? new HashSet<string>(StringComparer.Ordinal);
 
+    public IReadOnlySet<Guid> AssignedRegionIds =>
+        Principal?.FindAll(AuthClaims.RegionScope)
+            .Select(c => Guid.TryParse(c.Value, out var gid) ? gid : Guid.Empty)
+            .Where(g => g != Guid.Empty)
+            .ToHashSet()
+        ?? new HashSet<Guid>();
+
+    public IReadOnlySet<string> AssignedCategories =>
+        Principal?.FindAll(AuthClaims.CategoryScope)
+            .Select(c => c.Value)
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase)
+        ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
     public bool HasPermission(string permission) =>
         IsSuperAdmin || Permissions.Contains(permission);
+
+    public bool CanAccessRegion(Guid? regionId) =>
+        IsSuperAdmin || AssignedRegionIds.Count == 0 || (regionId.HasValue && AssignedRegionIds.Contains(regionId.Value));
+
+    public bool CanAccessCategory(string? listingKind)
+    {
+        if (IsSuperAdmin || AssignedCategories.Count == 0)
+        {
+            return true;
+        }
+
+        var normalized = Idtp.Entity.Entities.User.NormalizeCategory(listingKind);
+        return normalized is not null && AssignedCategories.Contains(normalized);
+    }
 }

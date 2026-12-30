@@ -9,7 +9,9 @@ namespace Idtp.DBAccess.Repositories;
 internal sealed class DiningRepository(AppDbContext dbContext) : IDiningRepository
 {
     public Task<DiningListing?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-        dbContext.DiningListings.FirstOrDefaultAsync(x => x.Id == id, ct);
+        dbContext.DiningListings
+            .Include(x => x.Organization)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
 
     public async Task<IReadOnlyList<DiningListing>> ListByOrganizationAsync(Guid organizationId, CancellationToken ct = default) =>
         await dbContext.DiningListings
@@ -25,7 +27,10 @@ internal sealed class DiningRepository(AppDbContext dbContext) : IDiningReposito
         int limit,
         CancellationToken ct = default)
     {
-        var q = dbContext.DiningListings.Where(x => x.Status == ListingStatus.Published);
+        var q = dbContext.DiningListings.Where(x =>
+            x.Status == ListingStatus.Published &&
+            x.Organization != null &&
+            x.Organization.Status == OrganizationStatus.Verified);
         if (regionId.HasValue)
         {
             q = q.Where(x => x.RegionId == regionId.Value || x.TownshipId == regionId.Value);

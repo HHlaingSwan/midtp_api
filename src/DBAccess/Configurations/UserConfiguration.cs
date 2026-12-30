@@ -37,6 +37,14 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Locale).HasColumnName("locale").HasMaxLength(8).IsRequired();
         builder.Property(u => u.NationalityCode).HasColumnName("nationality_code").HasMaxLength(2);
         builder.Property(u => u.RegionId).HasColumnName("region_id");
+        builder.Property(u => u.AssignedRegionIds)
+            .HasColumnName("assigned_region_ids")
+            .HasColumnType("uuid[]")
+            .HasDefaultValueSql("'{}'::uuid[]");
+        builder.Property(u => u.AssignedCategories)
+            .HasColumnName("assigned_categories")
+            .HasColumnType("text[]")
+            .HasDefaultValueSql("'{}'::text[]");
         builder.Property(u => u.Address).HasColumnName("address").HasMaxLength(500);
 
         builder.Property(u => u.FailedLoginCount).HasColumnName("failed_login_count");

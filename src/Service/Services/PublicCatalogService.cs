@@ -399,7 +399,7 @@ public sealed class PublicCatalogService(
             async token =>
             {
                 var item = await diningRepository.GetByIdAsync(id, token);
-                return item is null || item.Status != ListingStatus.Published
+                return item is null || item.Status != ListingStatus.Published || item.Organization is not { Status: OrganizationStatus.Verified }
                     ? Result<DiningListingDto>.Failure(AppError.NotFound("dining_not_found", "Published dining listing was not found."))
                     : Result<DiningListingDto>.Success(item.ToDto());
             },

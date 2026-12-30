@@ -82,5 +82,23 @@ internal sealed class MediaRepository(AppDbContext dbContext) : IMediaRepository
                OR license_media_id = {mediaId}
                OR {mediaId} = ANY(gallery_media_ids);
             """, cancellationToken);
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE dining_listings
+            SET logo_media_id = CASE WHEN logo_media_id = {mediaId} THEN NULL ELSE logo_media_id END,
+                cover_media_id = CASE WHEN cover_media_id = {mediaId} THEN NULL ELSE cover_media_id END,
+                license_media_id = CASE WHEN license_media_id = {mediaId} THEN NULL ELSE license_media_id END,
+                interior_media_ids = array_remove(interior_media_ids, {mediaId}),
+                dish_media_ids = array_remove(dish_media_ids, {mediaId}),
+                menu_media_ids = array_remove(menu_media_ids, {mediaId}),
+                gallery_media_ids = array_remove(gallery_media_ids, {mediaId})
+            WHERE logo_media_id = {mediaId}
+               OR cover_media_id = {mediaId}
+               OR license_media_id = {mediaId}
+               OR {mediaId} = ANY(interior_media_ids)
+               OR {mediaId} = ANY(dish_media_ids)
+               OR {mediaId} = ANY(menu_media_ids)
+               OR {mediaId} = ANY(gallery_media_ids);
+            """, cancellationToken);
     }
 }

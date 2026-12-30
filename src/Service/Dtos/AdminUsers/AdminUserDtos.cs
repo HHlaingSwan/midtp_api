@@ -10,6 +10,8 @@ public sealed record AdminUserSummaryDto(
     bool IsSuperAdmin,
     IReadOnlyList<UserAssignedRoleDto> Roles,
     int PermissionCount,
+    IReadOnlyList<Guid> AssignedRegionIds,
+    IReadOnlyList<string> AssignedCategories,
     string Locale,
     DateTimeOffset? LastLoginAt,
     DateTimeOffset CreatedAt);
@@ -29,6 +31,8 @@ public sealed record AdminUserDetailDto(
     string Locale,
     string? NationalityCode,
     Guid? RegionId,
+    IReadOnlyList<Guid> AssignedRegionIds,
+    IReadOnlyList<string> AssignedCategories,
     string? Address,
     int FailedLoginCount,
     DateTimeOffset? LockedUntil,
@@ -43,7 +47,21 @@ public sealed record CreateStaffUserRequest(
     IReadOnlyList<Guid> RoleIds,
     string? DisplayName = null,
     string? Phone = null,
-    string? Locale = null);
+    string? Locale = null,
+    IReadOnlyList<Guid>? AssignedRegionIds = null,
+    bool AllRegions = false,
+    IReadOnlyList<string>? AssignedCategories = null,
+    bool AllCategories = false);
+
+public sealed record UpdateUserRegionsRequest(
+    IReadOnlyList<Guid> AssignedRegionIds,
+    bool AllRegions = false,
+    uint? ExpectedVersion = null);
+
+public sealed record UpdateUserCategoriesRequest(
+    IReadOnlyList<string> AssignedCategories,
+    bool AllCategories = false,
+    uint? ExpectedVersion = null);
 
 public sealed record UpdateUserStatusRequest(
     string Status,

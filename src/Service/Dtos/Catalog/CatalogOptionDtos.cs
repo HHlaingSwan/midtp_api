@@ -10,6 +10,10 @@ public static class CatalogOptionGroups
     public const string SafetyAccessibility = "safety_accessibility";
     public const string BedType = "bed_type";
     public const string RoomCategory = "room_category";
+    public const string DiningCategory = "dining_category";
+    public const string CuisineType = "cuisine_type";
+    public const string DiningAmenity = "dining_amenity";
+    public const string ReservationPolicy = "reservation_policy";
 
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -20,7 +24,11 @@ public static class CatalogOptionGroups
         PaymentMethod,
         SafetyAccessibility,
         BedType,
-        RoomCategory
+        RoomCategory,
+        DiningCategory,
+        CuisineType,
+        DiningAmenity,
+        ReservationPolicy
     };
 
     public static readonly IReadOnlySet<string> ProviderCustomizable = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

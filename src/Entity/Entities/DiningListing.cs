@@ -21,14 +21,22 @@ public sealed class DiningListing : ICatalogListing
 
     public required string NameEn { get; set; }
     public required string NameMy { get; set; }
+    public string? EstablishmentCategory { get; set; }
+    public string? ShortTeaserEn { get; set; }
+    public string? ShortTeaserMy { get; set; }
     public string? DescriptionEn { get; set; }
     public string? DescriptionMy { get; set; }
 
     public string[] CuisineTypes { get; set; } = [];
     public string[] MealTypes { get; set; } = [];
     public string[] DietaryOptions { get; set; } = [];
+    public string[] Amenities { get; set; } = [];
+    public string[] PaymentMethods { get; set; } = [];
     public string? PriceLevel { get; set; }
     public int? SeatingCapacity { get; set; }
+    public bool HasPrivateDiningRooms { get; set; }
+    public int? PrivateDiningRoomCount { get; set; }
+    public string? ReservationPolicy { get; set; }
     public bool ReservationAvailable { get; set; }
     public string? OpeningHoursJson { get; set; }
 
@@ -40,7 +48,14 @@ public sealed class DiningListing : ICatalogListing
     public string? Email { get; set; }
     public string? Website { get; set; }
 
+    public string? LicenseNumber { get; set; }
+    public DateOnly? LicenseExpiryDate { get; set; }
+    public Guid? LogoMediaId { get; set; }
     public Guid? CoverMediaId { get; set; }
+    public Guid? LicenseMediaId { get; set; }
+    public Guid[] InteriorMediaIds { get; set; } = [];
+    public Guid[] DishMediaIds { get; set; } = [];
+    public Guid[] MenuMediaIds { get; set; } = [];
     public Guid[] GalleryMediaIds { get; set; } = [];
 
     public string? ReviewNote { get; set; }

@@ -67,6 +67,22 @@ public sealed class SessionAuthenticationHandler(
             claims.Add(new Claim(AuthClaims.Permission, permission));
         }
 
+        if (user.AssignedRegionIds is { Length: > 0 })
+        {
+            foreach (var regionId in user.AssignedRegionIds)
+            {
+                claims.Add(new Claim(AuthClaims.RegionScope, regionId.ToString("D")));
+            }
+        }
+
+        if (user.AssignedCategories is { Length: > 0 })
+        {
+            foreach (var category in user.AssignedCategories)
+            {
+                claims.Add(new Claim(AuthClaims.CategoryScope, category));
+            }
+        }
+
         var identity = new ClaimsIdentity(claims, SchemeName);
         var principal = new ClaimsPrincipal(identity);
         var ticket = new AuthenticationTicket(principal, SchemeName);

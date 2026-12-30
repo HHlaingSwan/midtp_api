@@ -34,4 +34,16 @@ public interface IAdminUserService
         Guid targetUserId,
         UpdateUserRolesRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<Result<MutationResultDto>> UpdateUserRegionsAsync(
+        ICurrentUser actor,
+        Guid targetUserId,
+        UpdateUserRegionsRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<MutationResultDto>> UpdateUserCategoriesAsync(
+        ICurrentUser actor,
+        Guid targetUserId,
+        UpdateUserCategoriesRequest request,
+        CancellationToken cancellationToken = default);
 }

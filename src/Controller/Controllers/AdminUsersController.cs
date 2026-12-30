@@ -90,4 +90,32 @@ public sealed class AdminUsersController(
         var result = await adminUserService.UpdateUserRolesAsync(currentUser, id, request, cancellationToken);
         return result.ToActionResult(this, "User roles updated successfully.");
     }
+
+    [HttpPut("users/{id:guid}/regions")]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateUserRegions(
+        Guid id,
+        [FromBody] UpdateUserRegionsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminUserService.UpdateUserRegionsAsync(currentUser, id, request, cancellationToken);
+        return result.ToActionResult(this, "Assigned regions updated successfully.");
+    }
+
+    [HttpPut("users/{id:guid}/categories")]
+    [ProducesResponseType(typeof(MutationResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateUserCategories(
+        Guid id,
+        [FromBody] UpdateUserCategoriesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await adminUserService.UpdateUserCategoriesAsync(currentUser, id, request, cancellationToken);
+        return result.ToActionResult(this, "Assigned categories updated successfully.");
+    }
 }

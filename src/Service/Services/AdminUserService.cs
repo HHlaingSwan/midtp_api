@@ -120,7 +120,23 @@ public sealed class AdminUserService(
         if (roleIds.Length == 0)
         {
             return Result<MutationResultDto>.Failure(
-                AppError.Validation("roles_required", "Assign at least one role to the staff account."));
+                AppError.Validation("roles_required", "Please assign at least one role to the staff account."));
+        }
+
+        var regionValidation = ValidateRegionAssignment(actor, request.AssignedRegionIds, request.AllRegions, out var assignedRegionIds);
+        if (regionValidation.IsFailure)
+        {
+            return Result<MutationResultDto>.Failure(regionValidation.Error!.Value);
+        }
+
+        var categoryValidation = ValidateCategoryAssignment(
+            actor,
+            request.AssignedCategories,
+            request.AllCategories,
+            out var assignedCategories);
+        if (categoryValidation.IsFailure)
+        {
+            return Result<MutationResultDto>.Failure(categoryValidation.Error!.Value);
         }
 
         var rolesCheck = await ValidateRoleAssignmentDelegationAsync(actor, roleIds, cancellationToken);
@@ -154,6 +170,8 @@ public sealed class AdminUserService(
             PhoneVerified = phone is not null,
             Locale = locale,
             Permissions = [],
+            AssignedRegionIds = assignedRegionIds,
+            AssignedCategories = assignedCategories,
             CreatedAt = clock.UtcNow
         };
 
@@ -168,7 +186,20 @@ public sealed class AdminUserService(
                 CreatedAt = clock.UtcNow
             });
         }
-        auditService.Record(actor.UserId, "user.staff_created", "User", user.Id.ToString("D"), details: new { user.Email, RoleIds = roleIds });
+        auditService.Record(
+            actor.UserId,
+            "user.staff_created",
+            "User",
+            user.Id.ToString("D"),
+            details: new
+            {
+                user.Email,
+                RoleIds = roleIds,
+                AssignedRegionIds = assignedRegionIds,
+                AllRegions = assignedRegionIds.Length == 0,
+                AssignedCategories = assignedCategories,
+                AllCategories = assignedCategories.Length == 0
+            });
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<MutationResultDto>.Success(new MutationResultDto(user.Id, user.Status.ToString(), user.Version));
@@ -312,6 +343,227 @@ public sealed class AdminUserService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<MutationResultDto>.Success(new MutationResultDto(user.Id, user.Status.ToString(), user.Version));
+    }
+
+    public async Task<Result<MutationResultDto>> UpdateUserRegionsAsync(
+        ICurrentUser actor,
+        Guid targetUserId,
+        UpdateUserRegionsRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var user = await userRepository.GetByIdAsync(targetUserId, cancellationToken);
+        if (user is null)
+        {
+            return Result<MutationResultDto>.Failure(
+                AppError.NotFound("user_not_found", "The requested staff account could not be found."));
+        }
+
+        if (ConcurrencyGuard.Check(user, request.ExpectedVersion) is { } conflict)
+        {
+            return Result<MutationResultDto>.Failure(conflict);
+        }
+
+        if (user.IsSuperAdmin)
+        {
+            return Result<MutationResultDto>.Failure(
+                AppError.Forbidden("superadmin_protected", "Super Admin accounts always have access to all regions and cannot be restricted."));
+        }
+
+        if (user.Audience != UserAudience.InternalStaff)
+        {
+            return Result<MutationResultDto>.Failure(
+                AppError.Validation("audience_not_staff", "Region access scope can only be configured for Internal Staff accounts."));
+        }
+
+        var regionValidation = ValidateRegionAssignment(actor, request.AssignedRegionIds, request.AllRegions, out var assignedRegionIds);
+        if (regionValidation.IsFailure)
+        {
+            return Result<MutationResultDto>.Failure(regionValidation.Error!.Value);
+        }
+
+        user.AssignedRegionIds = assignedRegionIds;
+        userRepository.Update(user);
+
+        auditService.Record(
+            actor.UserId,
+            "user.regions_updated",
+            "User",
+            user.Id.ToString("D"),
+            details: new { AssignedRegionIds = assignedRegionIds, AllRegions = assignedRegionIds.Length == 0 });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<MutationResultDto>.Success(new MutationResultDto(user.Id, user.Status.ToString(), user.Version));
+    }
+
+    public async Task<Result<MutationResultDto>> UpdateUserCategoriesAsync(
+        ICurrentUser actor,
+        Guid targetUserId,
+        UpdateUserCategoriesRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var user = await userRepository.GetByIdAsync(targetUserId, cancellationToken);
+        if (user is null)
+        {
+            return Result<MutationResultDto>.Failure(
+                AppError.NotFound("user_not_found", "The requested staff account could not be found."));
+        }
+
+        if (ConcurrencyGuard.Check(user, request.ExpectedVersion) is { } conflict)
+        {
+            return Result<MutationResultDto>.Failure(conflict);
+        }
+
+        if (user.IsSuperAdmin)
+        {
+            return Result<MutationResultDto>.Failure(
+                AppError.Forbidden("superadmin_protected", "Super Admin accounts always have access to all categories and cannot be restricted."));
+        }
+
+        if (user.Audience != UserAudience.InternalStaff)
+        {
+            return Result<MutationResultDto>.Failure(
+                AppError.Validation("audience_not_staff", "Category access scope can only be configured for Internal Staff accounts."));
+        }
+
+        var categoryValidation = ValidateCategoryAssignment(
+            actor,
+            request.AssignedCategories,
+            request.AllCategories,
+            out var assignedCategories);
+        if (categoryValidation.IsFailure)
+        {
+            return Result<MutationResultDto>.Failure(categoryValidation.Error!.Value);
+        }
+
+        user.AssignedCategories = assignedCategories;
+        userRepository.Update(user);
+
+        auditService.Record(
+            actor.UserId,
+            "user.categories_updated",
+            "User",
+            user.Id.ToString("D"),
+            details: new { AssignedCategories = assignedCategories, AllCategories = assignedCategories.Length == 0 });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<MutationResultDto>.Success(new MutationResultDto(user.Id, user.Status.ToString(), user.Version));
+    }
+
+    private static Result ValidateCategoryAssignment(
+        ICurrentUser actor,
+        IReadOnlyList<string>? requestedCategories,
+        bool allCategories,
+        out string[] normalizedCategories)
+    {
+        var list = new List<string>();
+        foreach (var raw in requestedCategories ?? [])
+        {
+            var normalized = User.NormalizeCategory(raw);
+            if (normalized is null)
+            {
+                normalizedCategories = [];
+                return Result.Failure(
+                    AppError.Validation("invalid_category", $"'{raw}' is not a valid tourism category."));
+            }
+            if (!list.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+            {
+                list.Add(normalized);
+            }
+        }
+
+        normalizedCategories = list.ToArray();
+
+        if (allCategories)
+        {
+            if (!actor.IsSuperAdmin && actor.AssignedCategories.Count > 0)
+            {
+                return Result.Failure(
+                    AppError.Forbidden(
+                        "category_delegation_denied",
+                        "You can only assign categories included in your own access scope. Only an unrestricted administrator can grant All Categories access."));
+            }
+
+            normalizedCategories = [];
+            return Result.Success();
+        }
+
+        if (normalizedCategories.Length == 0)
+        {
+            return Result.Failure(
+                AppError.Validation(
+                    "categories_required",
+                    "Please select at least one category for this staff account, or enable All Categories."));
+        }
+
+        if (!actor.IsSuperAdmin && actor.AssignedCategories.Count > 0)
+        {
+            var unauthorized = normalizedCategories
+                .Where(c => !actor.AssignedCategories.Contains(c))
+                .ToArray();
+            if (unauthorized.Length > 0)
+            {
+                return Result.Failure(
+                    AppError.Forbidden(
+                        "category_delegation_denied",
+                        "You cannot grant access to categories outside your own assigned category scope."));
+            }
+        }
+
+        return Result.Success();
+    }
+
+    private static Result ValidateRegionAssignment(
+        ICurrentUser actor,
+        IReadOnlyList<Guid>? requestedRegionIds,
+        bool allRegions,
+        out Guid[] normalizedRegionIds)
+    {
+        normalizedRegionIds = (requestedRegionIds ?? [])
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToArray();
+
+        if (allRegions)
+        {
+            if (!actor.IsSuperAdmin && actor.AssignedRegionIds.Count > 0)
+            {
+                return Result.Failure(
+                    AppError.Forbidden(
+                        "region_delegation_denied",
+                        "You can only assign regions that are included in your own access scope. Only a national administrator can grant All Regions access."));
+            }
+
+            normalizedRegionIds = [];
+            return Result.Success();
+        }
+
+        if (normalizedRegionIds.Length == 0)
+        {
+            return Result.Failure(
+                AppError.Validation(
+                    "regions_required",
+                    "Please select at least one region for this staff account, or enable All Regions (National)."));
+        }
+
+        if (!actor.IsSuperAdmin && actor.AssignedRegionIds.Count > 0)
+        {
+            var unauthorized = normalizedRegionIds.Where(id => !actor.AssignedRegionIds.Contains(id)).ToArray();
+            if (unauthorized.Length > 0)
+            {
+                return Result.Failure(
+                    AppError.Forbidden(
+                        "region_delegation_denied",
+                        "You cannot grant access to regions outside your own assigned region scope."));
+            }
+        }
+
+        return Result.Success();
     }
 
     private async Task<Result> ValidateRoleAssignmentDelegationAsync(

@@ -28,6 +28,8 @@ public sealed record CurrentUserDto(
     string Locale,
     string? NationalityCode,
     Guid? RegionId,
+    IReadOnlyList<Guid> AssignedRegionIds,
+    IReadOnlyList<string> AssignedCategories,
     string? Address,
     uint Version,
     DateTimeOffset CreatedAt);

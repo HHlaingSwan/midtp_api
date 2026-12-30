@@ -74,7 +74,10 @@ public sealed class AdminCatalogService(
             queue.AddRange((await eventOrganizerRepository.ListPendingReviewAsync(cancellationToken)).Select(x => ToQueueItem("EventOrganizer", x)));
         }
 
-        var ordered = queue.OrderBy(q => q.SubmittedAt).ToArray();
+        var ordered = queue
+            .Where(q => currentUser.CanAccessRegion(q.RegionId) && currentUser.CanAccessCategory(q.ListingKind))
+            .OrderBy(q => q.SubmittedAt)
+            .ToArray();
         return Result<IReadOnlyList<CatalogReviewQueueItemDto>>.Success(ordered);
     }
 
@@ -82,11 +85,27 @@ public sealed class AdminCatalogService(
         Guid listingId,
         CancellationToken cancellationToken = default)
     {
+        if (!currentUser.CanAccessCategory("Hotel"))
+        {
+            return Result<PropertyDto>.Failure(
+                AppError.Forbidden(
+                    "category_access_denied",
+                    "You do not have permission to view or review Hotel listings."));
+        }
+
         var property = await hotelRepository.GetPropertyByIdAsync(listingId, includeRooms: true, cancellationToken);
         if (property is null)
         {
             return Result<PropertyDto>.Failure(
                 AppError.NotFound("hotel_not_found", "Hotel property was not found."));
+        }
+
+        if (!currentUser.CanAccessRegion(property.RegionId))
+        {
+            return Result<PropertyDto>.Failure(
+                AppError.Forbidden(
+                    "region_access_denied",
+                    "You do not have permission to view or review listings in this region."));
         }
 
         return Result<PropertyDto>.Success(property.ToDto());
@@ -103,83 +122,100 @@ public sealed class AdminCatalogService(
                 AppError.Validation("missing_listing_kind", "listing_kind is required."));
         }
 
+        if (!currentUser.CanAccessCategory(listingKind))
+        {
+            return CategoryForbidden();
+        }
+
         switch (listingKind.Trim().ToLowerInvariant())
         {
             case "hotel" or "accommodation" or "property":
             {
                 var p = await hotelRepository.GetPropertyByIdAsync(listingId, includeRooms: true, cancellationToken);
-                return p is null
-                    ? Result<object>.Failure(AppError.NotFound("hotel_not_found", "Hotel property was not found."))
-                    : Result<object>.Success(p.ToDto());
+                if (p is null) return Result<object>.Failure(AppError.NotFound("hotel_not_found", "Hotel property was not found."));
+                if (!currentUser.CanAccessRegion(p.RegionId)) return RegionForbidden();
+                return Result<object>.Success(p.ToDto());
             }
             case "touroperator" or "tour-operator":
             {
                 var op = await tourRepository.GetOperatorProfileByIdAsync(listingId, cancellationToken);
-                return op is null
-                    ? Result<object>.Failure(AppError.NotFound("tour_operator_not_found", "Tour operator profile was not found."))
-                    : Result<object>.Success(op.ToDto());
+                if (op is null) return Result<object>.Failure(AppError.NotFound("tour_operator_not_found", "Tour operator profile was not found."));
+                if (!currentUser.CanAccessRegion(op.RegionId)) return RegionForbidden();
+                return Result<object>.Success(op.ToDto());
             }
             case "tourpackage" or "tour-package" or "package":
             {
                 var pkg = await tourRepository.GetPackageByIdAsync(listingId, cancellationToken);
-                return pkg is null
-                    ? Result<object>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."))
-                    : Result<object>.Success(pkg.ToDto());
+                if (pkg is null) return Result<object>.Failure(AppError.NotFound("tour_package_not_found", "Tour package was not found."));
+                if (!currentUser.CanAccessRegion(pkg.RegionId)) return RegionForbidden();
+                return Result<object>.Success(pkg.ToDto());
             }
             case "tourguide" or "tour-guide" or "guide":
             {
                 var guide = await guideRepository.GetByIdAsync(listingId, cancellationToken);
-                return guide is null
-                    ? Result<object>.Failure(AppError.NotFound("guide_not_found", "Guide profile was not found."))
-                    : Result<object>.Success(guide.ToDto());
+                if (guide is null) return Result<object>.Failure(AppError.NotFound("guide_not_found", "Guide profile was not found."));
+                if (!currentUser.CanAccessRegion(guide.RegionId)) return RegionForbidden();
+                return Result<object>.Success(guide.ToDto());
             }
             case "dining":
             {
                 var item = await diningRepository.GetByIdAsync(listingId, cancellationToken);
-                return item is null
-                    ? Result<object>.Failure(AppError.NotFound("dining_not_found", "Dining listing was not found."))
-                    : Result<object>.Success(item.ToDto());
+                if (item is null) return Result<object>.Failure(AppError.NotFound("dining_not_found", "Dining listing was not found."));
+                if (!currentUser.CanAccessRegion(item.RegionId)) return RegionForbidden();
+                return Result<object>.Success(item.ToDto());
             }
             case "wellness":
             {
                 var item = await wellnessRepository.GetByIdAsync(listingId, cancellationToken);
-                return item is null
-                    ? Result<object>.Failure(AppError.NotFound("wellness_not_found", "Wellness listing was not found."))
-                    : Result<object>.Success(item.ToDto());
+                if (item is null) return Result<object>.Failure(AppError.NotFound("wellness_not_found", "Wellness listing was not found."));
+                if (!currentUser.CanAccessRegion(item.RegionId)) return RegionForbidden();
+                return Result<object>.Success(item.ToDto());
             }
             case "nightlife":
             {
                 var item = await nightlifeRepository.GetByIdAsync(listingId, cancellationToken);
-                return item is null
-                    ? Result<object>.Failure(AppError.NotFound("nightlife_not_found", "Nightlife listing was not found."))
-                    : Result<object>.Success(item.ToDto());
+                if (item is null) return Result<object>.Failure(AppError.NotFound("nightlife_not_found", "Nightlife listing was not found."));
+                if (!currentUser.CanAccessRegion(item.RegionId)) return RegionForbidden();
+                return Result<object>.Success(item.ToDto());
             }
             case "groundtransport" or "ground-transport":
             {
                 var item = await groundTransportRepository.GetByIdAsync(listingId, cancellationToken);
-                return item is null
-                    ? Result<object>.Failure(AppError.NotFound("transport_not_found", "Ground transport listing was not found."))
-                    : Result<object>.Success(item.ToDto());
+                if (item is null) return Result<object>.Failure(AppError.NotFound("transport_not_found", "Ground transport listing was not found."));
+                if (!currentUser.CanAccessRegion(item.RegionId)) return RegionForbidden();
+                return Result<object>.Success(item.ToDto());
             }
             case "retail":
             {
                 var item = await retailRepository.GetByIdAsync(listingId, cancellationToken);
-                return item is null
-                    ? Result<object>.Failure(AppError.NotFound("retail_not_found", "Retail listing was not found."))
-                    : Result<object>.Success(item.ToDto());
+                if (item is null) return Result<object>.Failure(AppError.NotFound("retail_not_found", "Retail listing was not found."));
+                if (!currentUser.CanAccessRegion(item.RegionId)) return RegionForbidden();
+                return Result<object>.Success(item.ToDto());
             }
             case "eventorganizer" or "event-organizer":
             {
                 var item = await eventOrganizerRepository.GetByIdAsync(listingId, cancellationToken);
-                return item is null
-                    ? Result<object>.Failure(AppError.NotFound("event_organizer_not_found", "Event organizer listing was not found."))
-                    : Result<object>.Success(item.ToDto());
+                if (item is null) return Result<object>.Failure(AppError.NotFound("event_organizer_not_found", "Event organizer listing was not found."));
+                if (!currentUser.CanAccessRegion(item.RegionId)) return RegionForbidden();
+                return Result<object>.Success(item.ToDto());
             }
             default:
                 return Result<object>.Failure(
                     AppError.Validation("unknown_listing_kind", $"Unsupported listing kind '{listingKind}'."));
         }
     }
+
+    private static Result<object> RegionForbidden() =>
+        Result<object>.Failure(
+            AppError.Forbidden(
+                "region_access_denied",
+                "You do not have permission to view or review listings in this region."));
+
+    private static Result<object> CategoryForbidden() =>
+        Result<object>.Failure(
+            AppError.Forbidden(
+                "category_access_denied",
+                "You do not have permission to view or review listings in this category."));
 
     public async Task<Result> ReviewListingAsync(
         string listingKind,
@@ -195,6 +231,22 @@ public sealed class AdminCatalogService(
                 AppError.Validation("invalid_decision_status", "Status must be Published, ReturnedForChanges, Suspended, or Archived."));
         }
 
+        if (decisionStatus == ListingStatus.Published && !currentUser.HasPermission(PlatformPermissions.CatalogPublish))
+        {
+            return Result.Failure(
+                AppError.Forbidden(
+                    "publish_permission_required",
+                    "You do not have permission to publish listings. You can review or return this listing, or ask an administrator to grant the Publish Catalog permission."));
+        }
+
+        if (!currentUser.CanAccessCategory(listingKind))
+        {
+            return Result.Failure(
+                AppError.Forbidden(
+                    "category_access_denied",
+                    "You cannot review or update listings outside your assigned category scope."));
+        }
+
         var resolved = await FindListingWithUpdaterAsync(listingKind, listingId, cancellationToken);
         if (resolved is null)
         {
@@ -202,6 +254,14 @@ public sealed class AdminCatalogService(
         }
 
         var (listing, markUpdated) = resolved.Value;
+        if (!currentUser.CanAccessRegion(listing.RegionId))
+        {
+            return Result.Failure(
+                AppError.Forbidden(
+                    "region_access_denied",
+                    "You cannot review or update listings outside your assigned region(s)."));
+        }
+
         if (ConcurrencyGuard.Check(listing, request.ExpectedVersion) is { } conflict)
         {
             return Result.Failure(conflict);

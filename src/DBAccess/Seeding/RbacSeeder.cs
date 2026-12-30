@@ -90,6 +90,20 @@ public static class RbacSeeder
 
         if (await db.Roles.AnyAsync(cancellationToken))
         {
+            var adminRole = await db.Roles
+                .Include(r => r.RolePermissions)
+                .FirstOrDefaultAsync(r => r.Code == "platform-administrator", cancellationToken);
+
+            if (adminRole is not null && adminRole.RolePermissions.All(rp => rp.PermissionCode != PlatformPermissions.CatalogPublish))
+            {
+                db.RolePermissions.Add(new RolePermission
+                {
+                    RoleId = adminRole.Id,
+                    PermissionCode = PlatformPermissions.CatalogPublish
+                });
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
             return;
         }
 
@@ -109,7 +123,7 @@ public static class RbacSeeder
                 "စာရင်းနှင့် အထူးဖော်ပြချက် စိစစ်ရေးမှူး",
                 "Reviews submitted tourism listings, manages regional tips, and curates featured destinations.",
                 "တင်ပြလာသော လုပ်ငန်းစာရင်းများ စိစစ်အတည်ပြုခြင်းနှင့် အထူးဖော်ပြချက် ရွေးချယ်ခြင်း။",
-                [PlatformPermissions.CatalogReview, PlatformPermissions.FeaturedManage, PlatformPermissions.GeographyManage]
+                [PlatformPermissions.CatalogReview, PlatformPermissions.CatalogPublish, PlatformPermissions.FeaturedManage, PlatformPermissions.GeographyManage]
             ),
             (
                 "business-verification-officer",

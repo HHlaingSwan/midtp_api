@@ -97,6 +97,38 @@ public static class CatalogOptionSeeder
         new("room_category", null, "suite", "Suite", "ဆွိအခန်း (Suite)", 6),
         new("room_category", null, "family_room", "Family Room", "မိသားစုအခန်း (Family Room)", 7),
         new("room_category", null, "villa_bungalow", "Villa / Bungalow", "ဗီလာ / ဘန်ဂလို", 8),
+
+        // 9. Dining Establishment Categories (7 items - OTA: DIN)
+        new("dining_category", null, "fine_dining", "Fine Dining", "အဆင့်မြင့် စားသောက်ဆိုင်", 1),
+        new("dining_category", null, "casual_family", "Casual Dining / Family Restaurant", "ပုံမှန်စားသောက်ဆိုင် / မိသားစုနှင့်အတူ စားသောက်နိုင်သော စားသောက်ဆိုင်", 2),
+        new("dining_category", null, "traditional_ethnic", "Traditional / Ethnic Cuisine", "မြန်မာ ရိုးရာ / တိုင်းရင်းသား ဟင်းလျာဆိုင်", 3),
+        new("dining_category", null, "cafe_bakery_bistro", "Cafe, Bakery & Bistro", "ကော်ဖီ၊ မုန့်တိုက်နှင့် စားသောက်ဆိုင်ငယ်", 4),
+        new("dining_category", null, "buffet", "Buffet Restaurant", "ဘူဖေး စားသောက်ဆိုင်", 5),
+        new("dining_category", null, "pub_bar_grill", "Pub, Bar & Grill", "ဘားနှင့် အကင်ဆိုင်", 6),
+        new("dining_category", null, "street_food_court", "Street Food Stand / Food Court Stall", "လမ်းဘေးစာ / စားသောက်ဆိုင်တန်း", 7),
+
+        // 10. Cuisine Types Offered (6 items - OTA: DIN)
+        new("cuisine_type", null, "myanmar_traditional", "Myanmar Traditional", "မြန်မာ ရိုးရာဟင်းလျာ", 1),
+        new("cuisine_type", null, "asian_cuisine", "Asian — Chinese / Thai / Japanese / Korean / Indian", "အရှေ့တိုင်း အစားအစာများ — တရုတ်၊ ထိုင်း၊ ဂျပန်၊ ကိုရီးယားနှင့် အိန္ဒိယအစားအစာများ", 2),
+        new("cuisine_type", null, "western_european", "Western & European", "ဥရောပနှင့် အနောက်တိုင်း ဟင်းလျာ", 3),
+        new("cuisine_type", null, "seafood_special", "Seafood Special", "အထူး ပင်လယ်စာများ", 4),
+        new("cuisine_type", null, "vegetarian_vegan", "Vegetarian / Vegan Options", "သက်သတ်လွတ် ဟင်းလျာ", 5),
+        new("cuisine_type", null, "halal_certified", "Halal Certified", "ဟာလာလ် အသိအမှတ်ပြု အစားအသောက်", 6),
+
+        // 11. Dining Amenities Checklist (8 items - OTA: DIN)
+        new("dining_amenity", null, "free_wifi", "Free Wi-Fi", "အခမဲ့ ဝိုင်ဖိုင်", 1),
+        new("dining_amenity", null, "air_conditioned", "Air Conditioned Dining Area", "လေအေးပေးစက် ပါဝင်သော စားသောက်ခန်း", 2),
+        new("dining_amenity", null, "outdoor_garden_terrace", "Outdoor / Garden / Terrace Seating", "ပြင်ပ ပန်းခြံ / ဝရန်တာ ထိုင်ခုံများ", 3),
+        new("dining_amenity", null, "free_onsite_parking", "Free On-site Parking", "အခမဲ့ ယာဉ်ရပ်နားစခန်း", 4),
+        new("dining_amenity", null, "wheelchair_accessible", "Wheelchair Accessible", "ဘီးတပ်ကုလားထိုင် သွားလာနိုင်မှု", 5),
+        new("dining_amenity", null, "high_chairs_children", "High Chairs for Children", "ကလေးငယ်များ ထိုင်ရန် ထိုင်ခုံ", 6),
+        new("dining_amenity", null, "live_music_cultural", "Live Music & Cultural Performance", "တေးဂီတနှင့် ယဉ်ကျေးမှု သရုပ်ဖော် တိုက်ရိုက် ဖျော်ဖြေခြင်း", 7),
+        new("dining_amenity", null, "full_bar_wine_list", "Full Bar / Wine List", "အဖျော်ယမကာ အပြည့်အစုံ ရှိနိုင်သော ကောင်တာ / ဝိုင်စာရင်းများ", 8),
+
+        // 12. Dining Reservation Policies (3 items - OTA: DIN)
+        new("reservation_policy", null, "walk_ins_only", "Walk-ins Only", "ကြိုတင်မှာရန် မလို", 1),
+        new("reservation_policy", null, "reservation_recommended", "Reservation Recommended", "ကြိုတင်မှာယူရန် အကြံပြုသည်", 2),
+        new("reservation_policy", null, "reservation_required_large_groups", "Reservation Required for Large Groups", "လူဦးရေများပါက ကြိုတင်မှာရန် လိုအပ်သည်", 3),
     ];
 
     public static async Task SeedAsync(

@@ -64,6 +64,8 @@ public static class UserMappings
             Locale: user.Locale,
             NationalityCode: user.NationalityCode,
             RegionId: user.RegionId,
+            AssignedRegionIds: user.AssignedRegionIds ?? [],
+            AssignedCategories: user.AssignedCategories ?? [],
             Address: user.Address,
             Version: user.Version,
             CreatedAt: user.CreatedAt);
@@ -83,6 +85,8 @@ public static class UserMappings
             IsSuperAdmin: user.IsSuperAdmin,
             Roles: MapAssignedRoles(user),
             PermissionCount: user.GetEffectivePermissions().Length,
+            AssignedRegionIds: user.AssignedRegionIds ?? [],
+            AssignedCategories: user.AssignedCategories ?? [],
             Locale: user.Locale,
             LastLoginAt: user.LastLoginAt,
             CreatedAt: user.CreatedAt);
@@ -107,6 +111,8 @@ public static class UserMappings
             Locale: user.Locale,
             NationalityCode: user.NationalityCode,
             RegionId: user.RegionId,
+            AssignedRegionIds: user.AssignedRegionIds ?? [],
+            AssignedCategories: user.AssignedCategories ?? [],
             Address: user.Address,
             FailedLoginCount: user.FailedLoginCount,
             LockedUntil: user.LockedUntil,
